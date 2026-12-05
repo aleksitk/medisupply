@@ -1,5 +1,5 @@
 export type OrderStatus =
-  | "draft" | "blocked" | "awaiting_approval" | "approved" | "escrow_locked"
+  | "draft" | "blocked" | "awaiting_approval" | "approved" | "awaiting_payment" | "escrow_locked"
   | "delivered" | "released" | "disputed" | "refunded" | "cancelled";
 
 export type Order = {
@@ -21,7 +21,12 @@ export type Order = {
   };
   evaluation: { decision: "allow" | "escalate" | "block"; reasons: string[] };
   explorer: { lock: string | null; settle: string | null };
+  rail: Rail;
+  tbc?: { payId: string; approvalUrl: string | null; status: string; mode: "sandbox" | "mock" } | null;
 };
+
+export type Rail = "solana_escrow" | "tbc_sandbox";
+export type Settings = { rail: Rail; tbcMode: "sandbox" | "mock" };
 
 export type AuditEntry = {
   seq: number;
@@ -70,6 +75,8 @@ export const api = {
   decide: (id: string, approve: boolean) => post<Order>(`/api/policy/approvals/${id}`, { approve, approver: "clinic-admin" }),
   audit: () => request<AuditEntry[]>("/api/policy/audit"),
   verifyAudit: () => request<{ valid: boolean; brokenAt: number | null }>("/api/policy/audit/verify"),
+  settings: () => request<Settings>("/api/policy/settings"),
+  setRail: (rail: Rail) => post<Settings>("/api/policy/settings", { rail }),
   shelf: () => request<ShelfItem[]>("/api/agent/inventory"),
   take: (itemKey: string, qty: number) => post<{ onHand: number }>(`/api/agent/inventory/${itemKey}/take`, { qty }),
   resetChat: (sessionId: string) => post("/api/agent/chat/reset", { sessionId }),
@@ -126,6 +133,7 @@ export const STATUS_KA: Record<OrderStatus, string> = {
   blocked: "დაბლოკილი",
   awaiting_approval: "ელოდება დადასტურებას",
   approved: "დადასტურებული",
+  awaiting_payment: "ელოდება ბარათით დადასტურებას",
   escrow_locked: "ესქროუში ჩაკეტილი",
   delivered: "მიწოდებული",
   released: "გადახდილი მომწოდებელზე",

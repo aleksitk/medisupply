@@ -7,6 +7,7 @@ const STATUS: Record<OrderStatus, { label: string; tone: Tone }> = {
   blocked: { label: "დაბლოკილია", tone: "bad" },
   awaiting_approval: { label: "ელოდება დასტურს", tone: "warn" },
   approved: { label: "დადასტურებულია", tone: "info" },
+  awaiting_payment: { label: "ელოდება ბარათს", tone: "warn" },
   escrow_locked: { label: "თანხა დაცულია", tone: "info" },
   delivered: { label: "მიწოდებულია", tone: "info" },
   released: { label: "გადახდილია", tone: "good" },
@@ -33,13 +34,16 @@ export function PaymentTrack({ order, size = "sm" }: { order: Order; size?: "sm"
   if (s === "blocked" || s === "cancelled")
     return <div className={`track track-${size} track-stopped`}>{s === "blocked" ? "firewall-მა შეაჩერა" : "ადმინისტრატორმა უარყო"}</div>;
 
-  const locked = s !== "awaiting_approval" && s !== "approved" ? !!order.explorer.lock || ["escrow_locked", "delivered", "released", "disputed", "refunded"].includes(s) : false;
+  const locked = s !== "awaiting_approval" && s !== "approved" && s !== "awaiting_payment" ? !!order.explorer.lock || ["escrow_locked", "delivered", "released", "disputed", "refunded"].includes(s) : false;
   const delivered = ["delivered", "released", "disputed", "refunded"].includes(s);
   const final = s === "released" ? "good" : s === "refunded" ? "bad" : s === "disputed" ? "warn" : null;
 
   const steps: Array<{ label: string; state: "done" | "now" | "todo" | "good" | "bad" | "warn" }> = [
     { label: "შეკვეთა", state: "done" },
-    { label: s === "awaiting_approval" ? "ელოდება დასტურს" : "თანხა დაცულია", state: locked ? "done" : s === "awaiting_approval" ? "now" : "todo" },
+    {
+      label: s === "awaiting_approval" ? "ელოდება დასტურს" : s === "awaiting_payment" ? "ელოდება ბარათს" : "თანხა დაცულია",
+      state: locked ? "done" : s === "awaiting_approval" || s === "awaiting_payment" ? "now" : "todo",
+    },
     { label: "მიწოდება", state: delivered ? "done" : locked ? "now" : "todo" },
     {
       label: final === "good" ? "გადახდილია" : final === "bad" ? "დაბრუნდა" : final === "warn" ? "განხილვაზე" : "ანგარიშსწორება",

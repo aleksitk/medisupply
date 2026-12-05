@@ -6,6 +6,7 @@ export const OrderStatus = z.enum([
   "blocked", //          firewall rejected
   "awaiting_approval", // above auto limit or anomaly → human
   "approved", //         human approved
+  "awaiting_payment", // TBC: pre-authorization created, card holder has not confirmed yet
   "escrow_locked", //    funds locked on Solana
   "delivered", //        courier callback received, verification pending
   "released", //         verified → paid to supplier

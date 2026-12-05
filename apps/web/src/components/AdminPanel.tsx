@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { api, gel, SUPPLIER_KA, type AuditEntry, type Budget, type Evidence, type Order } from "../api.ts";
+import { api, gel, SUPPLIER_KA, type AuditEntry, type Budget, type Evidence, type Order, type Rail, type Settings } from "../api.ts";
 import { usePoll } from "../usePoll.ts";
 import { TempChart } from "./TempChart.tsx";
 import { OrderReport } from "./OrderReport.tsx";
@@ -79,6 +79,7 @@ export function Orders({ budget }: { budget: Budget | null }) {
   if (error) return <p className="notice bad">შეკვეთების სერვისი არ პასუხობს. შეამოწმე, რომ `npm run dev` გაშვებულია.</p>;
   return (
     <div className="stack">
+      <RailSwitch />
       {budget && (
         <dl className="figures">
           <div>
@@ -120,6 +121,30 @@ export function Orders({ budget }: { budget: Budget | null }) {
   );
 }
 
+/** Which rail holds the money for NEW orders: Solana Devnet escrow, or a TBC card pre-authorization. */
+function RailSwitch() {
+  const load = useCallback(() => api.settings(), []);
+  const [settings, , reload] = usePoll<Settings>(load, 15000);
+  if (!settings) return null;
+  const choose = async (rail: Rail) => {
+    await api.setRail(rail);
+    reload();
+  };
+  return (
+    <div className="rail-switch">
+      <span className="label">ახალი შეკვეთების გადახდა</span>
+      <div className="seg" role="radiogroup" aria-label="გადახდის არხი">
+        <button role="radio" aria-checked={settings.rail === "solana_escrow"} className={settings.rail === "solana_escrow" ? "on" : ""} onClick={() => choose("solana_escrow")}>
+          Solana escrow
+        </button>
+        <button role="radio" aria-checked={settings.rail === "tbc_sandbox"} className={settings.rail === "tbc_sandbox" ? "on" : ""} onClick={() => choose("tbc_sandbox")}>
+          TBC ბარათი{settings.tbcMode === "mock" ? " (mock)" : " (sandbox)"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function OrderRow({ order: o, open, onToggle }: { order: Order; open: boolean; onToggle: () => void }) {
   return (
     <>
@@ -128,6 +153,7 @@ function OrderRow({ order: o, open, onToggle }: { order: Order; open: boolean; o
           <strong>{supplier(o)}</strong>
           <span className="sub">
             {o.id}
+            <Tag tone={o.rail === "tbc_sandbox" ? "warn" : "info"}>{o.rail === "tbc_sandbox" ? "TBC" : "Solana"}</Tag>
             {o.cart.body.requiresColdChain && <Tag tone="cold">2–8°C</Tag>}
           </span>
         </td>
@@ -137,6 +163,11 @@ function OrderRow({ order: o, open, onToggle }: { order: Order; open: boolean; o
         </td>
         <td>
           <PaymentTrack order={o} />
+          {o.status === "awaiting_payment" && o.tbc?.approvalUrl && (
+            <a className="btn primary small" href={o.tbc.approvalUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+              ბარათით დადასტურება
+            </a>
+          )}
         </td>
       </tr>
       {open && (
@@ -173,6 +204,7 @@ function OrderDetail({ id }: { id: string }) {
           </button>
         ))}
         <span className="links">
+          {order.tbc && <span className="muted">TBC {order.tbc.mode}: {order.tbc.payId} ({order.tbc.status})</span>}
           {order.explorer.lock && (
             <a href={order.explorer.lock} target="_blank" rel="noreferrer">
               დაცვის ტრანზაქცია

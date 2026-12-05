@@ -238,6 +238,8 @@ export class ToolBox {
           evaluation?: { decision: string; reasons: string[] };
           explorer?: { lock: string | null };
           txs?: { lock: string | null };
+          rail?: string;
+          tbc?: { payId: string; approvalUrl: string | null } | null;
         };
         if (!res.ok) return { error: order.error ?? `policy returned ${res.status}` };
 
@@ -260,6 +262,8 @@ export class ToolBox {
           decision: order.evaluation?.decision,
           reasons: order.evaluation?.reasons,
           escrowExplorer: order.explorer?.lock ?? null,
+          rail: order.rail ?? "solana_escrow",
+          tbcPaymentUrl: order.tbc?.approvalUrl ?? null,
           supplierOrderId,
           report: this.reports.get(cart.body.id) ?? null,
         };

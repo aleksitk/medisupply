@@ -11,7 +11,7 @@ import cors from "cors";
 import { z } from "zod";
 import fs from "node:fs";
 import path from "node:path";
-import { CartMandate, SensorLog } from "@medisupply/shared";
+import { CartMandate, PaymentRail, SensorLog } from "@medisupply/shared";
 import { explorerTx, lockEscrow, remainingAllowanceTetri, settleEscrow } from "@medisupply/solana";
 import { AuditLog } from "./audit.ts";
 import { Store, type PolicyOrder } from "./store.ts";
@@ -28,6 +28,7 @@ import { checkColdChain, computeSettlement, type ColdChainCheck } from "./verify
 import { checkDeliveryPhoto, type VisionResult } from "./vision.ts";
 import { sha256 } from "./audit.ts";
 import { runtimeFile } from "./paths.ts";
+import { createTbcClient, MockTbc, mockCheckoutPage, type TbcPayment } from "./tbc.ts";
 
 const audit = new AuditLog();
 const store = new Store();
@@ -36,6 +37,18 @@ const products = loadProducts();
 const monthlyUsage = loadMonthlyUsage();
 const clinicPublicKey = loadDevnetConfig().clinic;
 const escrow = loadEscrowContext();
+
+const PORT = Number(process.env.POLICY_PORT ?? 4001);
+/** Address of this service as the browser / bank sees it (mock checkout page, callbacks). */
+const POLICY_PUBLIC_URL = process.env.POLICY_PUBLIC_URL ?? `http://localhost:${PORT}`;
+const WEB_URL = process.env.WEB_URL ?? "http://localhost:5173";
+const tbc = createTbcClient(POLICY_PUBLIC_URL);
+
+/** Which rail new orders use — switchable from the admin UI for the demo. */
+const SETTINGS_FILE = runtimeFile("settings.json");
+let currentRail: PaymentRail = fs.existsSync(SETTINGS_FILE)
+  ? (JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) as { rail: PaymentRail }).rail
+  : ((process.env.PAYMENT_RAIL as PaymentRail | undefined) ?? "solana_escrow");
 
 const app = express();
 app.use(cors());
@@ -50,6 +63,7 @@ const asyncRoute =
     });
 
 async function lockOrder(order: PolicyOrder) {
+  if ((order.rail ?? "solana_escrow") === "tbc_sandbox") return lockOrderTbc(order);
   const pre = audit.append({
     actor: "policy",
     action: "escrow_lock_requested",
@@ -74,8 +88,54 @@ async function lockOrder(order: PolicyOrder) {
   });
 }
 
+/** TBC: block the amount on the clinic's card (pre-authorization). The card holder confirms on the bank's page. */
+async function lockOrderTbc(order: PolicyOrder) {
+  const payment = await tbc.createPreAuth({
+    orderId: order.id,
+    amountGel: order.amountTetri / 100,
+    description: `MediSupply ${order.id}`,
+    callbackUrl: `${POLICY_PUBLIC_URL}/callbacks/tbc`,
+    returnUrl: `${WEB_URL}/?paid=${order.id}`,
+  });
+  audit.append({
+    actor: "policy",
+    action: "tbc_preauth_created",
+    orderId: order.id,
+    decision: "allow",
+    reason: `TBC ${tbc.mode}: ${payment.payId}, ${payment.amountGel} GEL — waiting for card holder`,
+  });
+  return store.update(order.id, {
+    status: "awaiting_payment",
+    tbc: { payId: payment.payId, approvalUrl: payment.approvalUrl, status: payment.status, mode: tbc.mode },
+  });
+}
+
+/** Re-read the payment at the bank and move the order on (used by the callback and the poller). */
+async function syncTbc(order: PolicyOrder) {
+  if (!order.tbc) return order;
+  let p: TbcPayment;
+  try {
+    p = await tbc.getPayment(order.tbc.payId);
+  } catch (err) {
+    audit.append({ actor: "policy", action: "tbc_status_failed", orderId: order.id, decision: "info", reason: String(err) });
+    return order;
+  }
+  if (p.status === order.tbc.status) return order;
+  const tbcState = { ...order.tbc, status: p.status };
+  if (order.status === "awaiting_payment" && (p.status === "WaitingConfirm" || p.status === "Succeeded")) {
+    audit.append({ actor: "policy", action: "tbc_preauth_confirmed", orderId: order.id, decision: "allow", reason: `${p.payId}: ${p.amountGel} GEL blocked on card` });
+    return store.update(order.id, { status: "escrow_locked", tbc: tbcState });
+  }
+  if (order.status === "awaiting_payment" && (p.status === "Failed" || p.status === "Expired")) {
+    audit.append({ actor: "policy", action: "tbc_preauth_failed", orderId: order.id, decision: "block", reason: `${p.payId}: ${p.status}` });
+    return store.update(order.id, { status: "cancelled", tbc: tbcState });
+  }
+  return store.update(order.id, { tbc: tbcState });
+}
+
 const view = (o: PolicyOrder) => ({
   ...o,
+  rail: o.rail ?? "solana_escrow",
   explorer: { lock: o.txs.lock && explorerTx(o.txs.lock), settle: o.txs.settle && explorerTx(o.txs.settle) },
 });
 
@@ -154,6 +214,8 @@ app.post(
       refundedTetri: 0,
       releasedTetri: 0,
       txs: { lock: null, settle: null },
+      rail: currentRail,
+      tbc: null,
       approvedBy: evaluation.decision === "allow" ? "policy:auto" : null,
       createdAt: now,
       updatedAt: now,
@@ -219,6 +281,7 @@ app.post(
 );
 
 async function settleOrder(order: PolicyOrder, releaseTetri: number, refundTetri: number, reason: string, evidenceHash?: string) {
+  if (order.rail === "tbc_sandbox") return settleOrderTbc(order, releaseTetri, refundTetri, reason, evidenceHash);
   if (!order.escrowAccount) throw new Error("Order has no escrow account");
   const pre = audit.append({
     actor: "policy",
@@ -245,6 +308,33 @@ async function settleOrder(order: PolicyOrder, releaseTetri: number, refundTetri
   });
 }
 
+/** TBC: capture the release amount (the bank returns the rest to the card), or cancel the block entirely. */
+async function settleOrderTbc(order: PolicyOrder, releaseTetri: number, refundTetri: number, reason: string, evidenceHash?: string) {
+  if (!order.tbc) throw new Error("Order has no TBC payment");
+  audit.append({
+    actor: "policy",
+    action: "settlement_decided",
+    orderId: order.id,
+    decision: refundTetri > 0 ? "block" : "allow",
+    reason: `${reason} — release ${releaseTetri / 100} GEL, refund ${refundTetri / 100} GEL`,
+    input: evidenceHash ?? null,
+  });
+  const p = releaseTetri > 0 ? await tbc.complete(order.tbc.payId, releaseTetri / 100) : await tbc.cancel(order.tbc.payId);
+  audit.append({
+    actor: "policy",
+    action: releaseTetri > 0 ? "tbc_completed" : "tbc_cancelled",
+    orderId: order.id,
+    decision: "info",
+    reason: `${p.payId} → ${p.status}${releaseTetri > 0 && refundTetri > 0 ? ` (${refundTetri / 100} GEL returned to card)` : ""}`,
+  });
+  return store.update(order.id, {
+    status: refundTetri > 0 ? "refunded" : "released",
+    releasedTetri: releaseTetri,
+    refundedTetri: refundTetri,
+    tbc: { ...order.tbc, status: p.status },
+  });
+}
+
 /** Manual settlement (admin / dispute resolution). */
 app.post(
   "/orders/:id/settle",
@@ -253,7 +343,7 @@ app.post(
       .object({ releaseTetri: z.number().int().nonnegative(), refundTetri: z.number().int().nonnegative(), reason: z.string() })
       .parse(req.body);
     const order = store.get(req.params.id!);
-    if (!order?.escrowAccount || !["escrow_locked", "delivered", "disputed"].includes(order.status)) {
+    if (!order || (!order.escrowAccount && !order.tbc) || !["escrow_locked", "delivered", "disputed"].includes(order.status)) {
       return res.status(409).json({ error: "Order has no open escrow" });
     }
     res.json(view(await settleOrder(order, releaseTetri, refundTetri, `manual: ${reason}`)));
@@ -346,6 +436,51 @@ app.post(
   }),
 );
 
+/* ---------- payment rail settings + TBC callbacks ---------- */
+
+app.get("/settings", (_req, res) => res.json({ rail: currentRail, tbcMode: tbc.mode }));
+
+app.post("/settings", (req, res) => {
+  const { rail } = z.object({ rail: PaymentRail }).parse(req.body);
+  currentRail = rail;
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ rail }));
+  audit.append({ actor: "guardian", action: "payment_rail_changed", orderId: null, decision: "info", reason: rail });
+  res.json({ rail: currentRail, tbcMode: tbc.mode });
+});
+
+/** The bank POSTs { PaymentId } here on a final status; we never trust the body — we re-read the payment. */
+app.post(
+  "/callbacks/tbc",
+  asyncRoute(async (req, res) => {
+    const payId = String((req.body as { PaymentId?: string; paymentId?: string }).PaymentId ?? (req.body as { paymentId?: string }).paymentId ?? "");
+    const order = store.orders().find((o) => o.tbc?.payId === payId);
+    audit.append({ actor: "policy", action: "tbc_callback", orderId: order?.id ?? null, decision: "info", reason: payId || "missing PaymentId" });
+    if (order) await syncTbc(order);
+    res.status(200).json({ ok: true });
+  }),
+);
+
+/** Re-read pending TBC payments too, for when the bank cannot reach localhost with the callback. */
+setInterval(() => {
+  for (const o of store.orders().filter((x) => x.status === "awaiting_payment")) void syncTbc(o);
+}, 5_000);
+
+/* mock bank checkout page (only in mock mode) */
+app.get("/tbc-mock/checkout/:payId", (req, res) => {
+  if (!(tbc instanceof MockTbc)) return res.status(404).send("Mock is off — real TBC sandbox is configured");
+  const p = tbc.record(req.params.payId);
+  if (!p) return res.status(404).send("Unknown payment");
+  res.type("html").send(mockCheckoutPage({ payId: p.payId, amountGel: p.amountGel, description: p.description, status: p.status }));
+});
+
+app.post("/tbc-mock/checkout/:payId", express.urlencoded({ extended: false }), async (req, res) => {
+  if (!(tbc instanceof MockTbc)) return res.status(404).send("Mock is off");
+  const p = tbc.record(req.params.payId);
+  if (!p) return res.status(404).send("Unknown payment");
+  await tbc.authorize(p.payId, (req.body as { approve?: string }).approve === "1");
+  res.redirect(p.returnUrl);
+});
+
 /** Evidence pack (for disputes and the admin UI). */
 app.get("/orders/:id/evidence", (req, res) => {
   const file = path.join(DISPUTES_DIR, `${req.params.id}.json`);
@@ -362,10 +497,11 @@ app.get("/orders/:id", (req, res) => {
 app.get("/audit", (_req, res) => res.json(audit.all().reverse()));
 app.get("/audit/verify", (_req, res) => res.json(audit.verifyChain()));
 
-const port = Number(process.env.POLICY_PORT ?? 4001);
+const port = PORT;
 const server = app.listen(port, () => {
   audit.append({ actor: "policy", action: "service_started", decision: "info", reason: `port ${port}` });
   console.log(`Policy / Firewall listening on http://localhost:${port}`);
+  console.log(`  payment rail: ${currentRail} · TBC: ${tbc.mode === "mock" ? "mock (set TBC_* in .env for the real sandbox)" : "real sandbox"}`);
 });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") {

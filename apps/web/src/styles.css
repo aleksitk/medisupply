@@ -342,3 +342,14 @@ legend { color: var(--navy); }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--navy); font-weight: 600; border-bottom-color: var(--primary); }
 .tabs .links { margin-left: auto; padding-bottom: 8px; font-size: 0.85rem; }
+
+/* payment rail */
+.rail-switch { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rail-switch .label { margin: 0; }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 3px; gap: 3px; }
+.seg button { background: none; border: none; padding: 6px 14px; border-radius: 6px; color: var(--muted); font-weight: 500; }
+.seg button.on { background: var(--navy); color: #fff; }
+.tag.tone-info { background: var(--primary-soft); }
+.tag.tone-warn { background: var(--accent-soft); }
+.btn.small { display: inline-block; margin-top: 8px; padding: 5px 12px; font-size: 0.85rem; text-decoration: none; }
+a.btn.primary { color: #fff; }

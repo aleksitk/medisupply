@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { CartMandate, OrderStatus } from "@medisupply/shared";
+import type { CartMandate, OrderStatus, PaymentRail } from "@medisupply/shared";
 import type { Evaluation } from "./rules.ts";
 import { runtimeFile } from "./paths.ts";
 
@@ -17,6 +17,10 @@ export type PolicyOrder = {
   refundedTetri: number;
   releasedTetri: number;
   txs: { lock: string | null; settle: string | null };
+  /** Which rail holds the money. Older orders have none → Solana. */
+  rail?: PaymentRail;
+  /** TBC E-Commerce pre-authorization (rail = tbc_sandbox) */
+  tbc?: { payId: string; approvalUrl: string | null; status: string; mode: "sandbox" | "mock" } | null;
   approvedBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -70,7 +74,7 @@ export class Store {
   /** Money committed this calendar month (locked or paid out, minus refunds). */
   spentThisMonthTetri(now = new Date()) {
     const month = now.toISOString().slice(0, 7);
-    const committed: OrderStatus[] = ["escrow_locked", "delivered", "released", "disputed", "refunded"];
+    const committed: OrderStatus[] = ["awaiting_payment", "escrow_locked", "delivered", "released", "disputed", "refunded"];
     return this.state.orders
       .filter((o) => o.createdAt.startsWith(month) && committed.includes(o.status))
       .reduce((sum, o) => sum + o.amountTetri - o.refundedTetri, 0);

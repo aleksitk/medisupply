@@ -131,8 +131,11 @@ data/                consumption, catalogs, rules
 
 ## 10. TBC Sandbox
 
-- [ ] თუ გასაღები მივიღეთ: რეალური sandbox გადახდა ერთ მომწოდებელზე
-- [ ] თუ არა: mock იმავე ინტერფეისით, README-ში მონიშნული
+> ✅ 17:55 (დღე 1) — `services/policy/src/tbc.ts`: TBC E-Commerce pre-authorization = fiat escrow (create preAuth → completion / cancel, callback + status poll). Mock იგივე კონტრაქტით, საკუთარი სატესტო checkout გვერდით. UI: „შეკვეთებში" არხის გადამრთველი Solana / TBC.
+
+- [x] mock იმავე ინტერფეისით: დაბლოკვა → callback → ნაწილობრივი ჩამოჭრა (PartialReturned) / სრული დაბრუნება (Returned) — შემოწმდა
+- [ ] თუ გასაღები მივიღეთ: `.env`-ში TBC_SANDBOX_API_KEY + TBC_CLIENT_ID + TBC_CLIENT_SECRET → ნამდვილი sandbox (კოდი მზადაა, შეუმოწმებელი)
+- [ ] README: TBC = ფიატური escrow (ბარათზე ბლოკი), Solana = on-chain escrow; მომწოდებლის payout TBC-ზე = split/გადარიცხვა (production-ის ნაბიჯი)
 
 ## 🔒 16:30 დღე 2 — FEATURE FREEZE
 

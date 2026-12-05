@@ -33,6 +33,7 @@ export function App() {
   const [orders] = usePoll<Order[]>(loadOrders, 5000);
   const counts: Partial<Record<Page, number>> = {
     approvals: orders?.filter((o) => o.status === "awaiting_approval").length ?? 0,
+    orders: orders?.filter((o) => o.status === "awaiting_payment").length ?? 0,
     delivery: orders?.filter((o) => o.status === "escrow_locked").length ?? 0,
   };
   const t = TITLES[page];

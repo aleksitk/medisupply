@@ -206,11 +206,12 @@ function stepNote(s: ToolItem) {
   if (s.name === "search_suppliers" && a?.itemKey) return <span className="note"> ({String(a.itemKey)})</span>;
   if (s.name === "request_payment" && r?.status) {
     const map: Record<string, string> = {
-      escrow_locked: "თანხა დაცულია Solana-ზე",
+      escrow_locked: r.rail === "tbc_sandbox" ? "თანხა დაბლოკილია TBC ბარათზე" : "თანხა დაცულია Solana-ზე",
+      awaiting_payment: "ადმინისტრატორმა ბარათით უნდა დაადასტუროს (TBC)",
       awaiting_approval: "ადმინისტრატორის დასტური სჭირდება",
       blocked: "დაიბლოკა",
     };
-    const tone = r.status === "blocked" ? "bad" : r.status === "awaiting_approval" ? "warn" : "good";
+    const tone = r.status === "blocked" ? "bad" : r.status === "awaiting_approval" || r.status === "awaiting_payment" ? "warn" : "good";
     return (
       <span className={`note ${tone}`}>
         {" "}
