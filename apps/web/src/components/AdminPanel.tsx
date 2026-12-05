@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { api, gel, SUPPLIER_KA, type AuditEntry, type Budget, type Evidence, type Order, type Rail, type Settings } from "../api.ts";
+import { api, gel, SUPPLIER_KA, type AuditEntry, type Budget, type Evidence, type Order, type RailMode, type Settings } from "../api.ts";
 import { usePoll } from "../usePoll.ts";
 import { TempChart } from "./TempChart.tsx";
 import { OrderReport } from "./OrderReport.tsx";
@@ -121,26 +121,37 @@ export function Orders({ budget }: { budget: Budget | null }) {
   );
 }
 
-/** Which rail holds the money for NEW orders: Solana Devnet escrow, or a TBC card pre-authorization. */
+/** Which rail holds the money for NEW orders. Default: each supplier's own payout choice. */
 function RailSwitch() {
   const load = useCallback(() => api.settings(), []);
   const [settings, , reload] = usePoll<Settings>(load, 15000);
   if (!settings) return null;
-  const choose = async (rail: Rail) => {
-    await api.setRail(rail);
+  const choose = async (mode: RailMode) => {
+    await api.setRailMode(mode);
     reload();
   };
+  const options: Array<{ id: RailMode; label: string }> = [
+    { id: "auto", label: "მომწოდებლის არჩევით" },
+    { id: "solana_escrow", label: "ყველა Solana-ზე" },
+    { id: "tbc_sandbox", label: `ყველა TBC-ზე${settings.tbcMode === "mock" ? " (mock)" : ""}` },
+  ];
   return (
     <div className="rail-switch">
       <span className="label">ახალი შეკვეთების გადახდა</span>
       <div className="seg" role="radiogroup" aria-label="გადახდის არხი">
-        <button role="radio" aria-checked={settings.rail === "solana_escrow"} className={settings.rail === "solana_escrow" ? "on" : ""} onClick={() => choose("solana_escrow")}>
-          Solana escrow
-        </button>
-        <button role="radio" aria-checked={settings.rail === "tbc_sandbox"} className={settings.rail === "tbc_sandbox" ? "on" : ""} onClick={() => choose("tbc_sandbox")}>
-          TBC ბარათი{settings.tbcMode === "mock" ? " (mock)" : " (sandbox)"}
-        </button>
+        {options.map((o) => (
+          <button key={o.id} role="radio" aria-checked={settings.railMode === o.id} className={settings.railMode === o.id ? "on" : ""} onClick={() => choose(o.id)}>
+            {o.label}
+          </button>
+        ))}
       </div>
+      {settings.railMode === "auto" && (
+        <span className="muted rail-hint">
+          {Object.entries(settings.payouts)
+            .map(([id, p]) => `${SUPPLIER_KA[id] ?? id}: ${p.method === "solana" ? `Solana (${p.provider})` : `ბანკი (${p.provider})`}`)
+            .join("; ")}
+        </span>
+      )}
     </div>
   );
 }
@@ -220,6 +231,14 @@ function OrderDetail({ id }: { id: string }) {
 
       {tab === "summary" && (
         <div className="stack">
+          {order.payout && (
+            <p className="payout-route">
+              <span className="label">თანხის გზა</span>
+              {order.rail === "tbc_sandbox"
+                ? `TBC-ის ბლოკი კლინიკის ბარათზე → ჩამოჭრა მიწოდების შემდეგ → ${order.payout.method === "bank" ? order.payout.settlesTo : "მომწოდებლის ანგარიში"}`
+                : `Solana escrow (${order.payout.asset}) → ${order.payout.provider} → ${order.payout.settlesTo}`}
+            </p>
+          )}
           {order.report ? (
             <OrderReport report={order.report} />
           ) : (

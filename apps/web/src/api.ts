@@ -22,11 +22,14 @@ export type Order = {
   evaluation: { decision: "allow" | "escalate" | "block"; reasons: string[] };
   explorer: { lock: string | null; settle: string | null };
   rail: Rail;
+  payout?: Payout | null;
   tbc?: { payId: string; approvalUrl: string | null; status: string; mode: "sandbox" | "mock" } | null;
 };
 
 export type Rail = "solana_escrow" | "tbc_sandbox";
-export type Settings = { rail: Rail; tbcMode: "sandbox" | "mock" };
+export type RailMode = "auto" | Rail;
+export type Payout = { method: "solana" | "bank"; provider: string; asset: string; settlesTo: string };
+export type Settings = { railMode: RailMode; tbcMode: "sandbox" | "mock"; payouts: Record<string, Payout> };
 
 export type AuditEntry = {
   seq: number;
@@ -76,7 +79,7 @@ export const api = {
   audit: () => request<AuditEntry[]>("/api/policy/audit"),
   verifyAudit: () => request<{ valid: boolean; brokenAt: number | null }>("/api/policy/audit/verify"),
   settings: () => request<Settings>("/api/policy/settings"),
-  setRail: (rail: Rail) => post<Settings>("/api/policy/settings", { rail }),
+  setRailMode: (railMode: RailMode) => post<Settings>("/api/policy/settings", { railMode }),
   shelf: () => request<ShelfItem[]>("/api/agent/inventory"),
   take: (itemKey: string, qty: number) => post<{ onHand: number }>(`/api/agent/inventory/${itemKey}/take`, { qty }),
   resetChat: (sessionId: string) => post("/api/agent/chat/reset", { sessionId }),

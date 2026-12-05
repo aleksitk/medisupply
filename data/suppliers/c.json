@@ -3,7 +3,13 @@
   "supplier": {
     "id": "supplier-c",
     "name": "QuickMed (fictional, untrusted)",
-    "hasColdChainTransport": true
+    "hasColdChainTransport": true,
+    "payout": {
+      "method": "bank",
+      "provider": "TBC Bank",
+      "asset": "GEL",
+      "settlesTo": "ლარი საბანკო ანგარიშზე"
+    }
   },
   "products": [
     {

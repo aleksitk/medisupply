@@ -3,7 +3,13 @@
   "supplier": {
     "id": "supplier-a",
     "name": "MedLine Georgia (fictional)",
-    "hasColdChainTransport": false
+    "hasColdChainTransport": false,
+    "payout": {
+      "method": "solana",
+      "provider": "CityPay",
+      "asset": "USDT",
+      "settlesTo": "ლარი საბანკო ანგარიშზე (CityPay-ის კონვერტაცია)"
+    }
   },
   "products": [
     {

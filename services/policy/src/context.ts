@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PublicKey } from "@solana/web3.js";
-import { IntentMandate, type Product } from "@medisupply/shared";
+import { IntentMandate, SupplierPayout, type Product } from "@medisupply/shared";
 import { getConnection, loadDevnetConfig, loadKeypair, type EscrowContext } from "@medisupply/solana";
 import { SUPPLIER_IDS, loadCatalog } from "@medisupply/suppliers/src/catalog.ts";
 import { REPO_ROOT, runtimeFile } from "./paths.ts";
@@ -46,4 +46,15 @@ export function loadEscrowContext(): EscrowContext {
     mint: new PublicKey(config.mint),
     clinic: new PublicKey(config.clinic),
   };
+}
+
+/** Each supplier's payout profile from its onboarding data (data/suppliers/*.json). */
+export function loadPayouts(): Record<string, SupplierPayout> {
+  const out: Record<string, SupplierPayout> = {};
+  for (const f of fs.readdirSync(path.join(REPO_ROOT, "data", "suppliers")).filter((x) => x.endsWith(".json"))) {
+    const s = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "data", "suppliers", f), "utf8")) as { supplier: { id: string; payout?: unknown } };
+    const parsed = SupplierPayout.safeParse(s.supplier.payout);
+    if (parsed.success) out[s.supplier.id] = parsed.data;
+  }
+  return out;
 }

@@ -18,6 +18,7 @@ import { Store, type PolicyOrder } from "./store.ts";
 import { evaluatePurchase } from "./rules.ts";
 import {
   loadEscrowContext,
+  loadPayouts,
   loadIntentMandate,
   loadMonthlyUsage,
   loadProducts,
@@ -44,11 +45,28 @@ const POLICY_PUBLIC_URL = process.env.POLICY_PUBLIC_URL ?? `http://localhost:${P
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:5173";
 const tbc = createTbcClient(POLICY_PUBLIC_URL);
 
-/** Which rail new orders use — switchable from the admin UI for the demo. */
+/**
+ * Which rail new orders use.
+ *  auto (default): the supplier's own payout choice — Solana address → on-chain escrow, bank only → TBC hold
+ *  solana_escrow / tbc_sandbox: force one rail for every order (demo switch in the admin UI)
+ */
+type RailMode = "auto" | PaymentRail;
+const RailModeSchema = z.enum(["auto", "solana_escrow", "tbc_sandbox"]);
 const SETTINGS_FILE = runtimeFile("settings.json");
-let currentRail: PaymentRail = fs.existsSync(SETTINGS_FILE)
-  ? (JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) as { rail: PaymentRail }).rail
-  : ((process.env.PAYMENT_RAIL as PaymentRail | undefined) ?? "solana_escrow");
+const payouts = loadPayouts();
+let railMode: RailMode = (() => {
+  try {
+    const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) as { railMode?: string };
+    return RailModeSchema.parse(saved.railMode ?? process.env.PAYMENT_RAIL ?? "auto");
+  } catch {
+    return RailModeSchema.catch("auto").parse(process.env.PAYMENT_RAIL ?? "auto");
+  }
+})();
+
+function railFor(supplierId: string): PaymentRail {
+  if (railMode !== "auto") return railMode;
+  return payouts[supplierId]?.method === "bank" ? "tbc_sandbox" : "solana_escrow";
+}
 
 const app = express();
 app.use(cors());
@@ -136,6 +154,7 @@ async function syncTbc(order: PolicyOrder) {
 const view = (o: PolicyOrder) => ({
   ...o,
   rail: o.rail ?? "solana_escrow",
+  payout: payouts[o.cart.body.supplierId] ?? null,
   explorer: { lock: o.txs.lock && explorerTx(o.txs.lock), settle: o.txs.settle && explorerTx(o.txs.settle) },
 });
 
@@ -214,7 +233,7 @@ app.post(
       refundedTetri: 0,
       releasedTetri: 0,
       txs: { lock: null, settle: null },
-      rail: currentRail,
+      rail: railFor(cartMandate.body.supplierId),
       tbc: null,
       approvedBy: evaluation.decision === "allow" ? "policy:auto" : null,
       createdAt: now,
@@ -438,14 +457,16 @@ app.post(
 
 /* ---------- payment rail settings + TBC callbacks ---------- */
 
-app.get("/settings", (_req, res) => res.json({ rail: currentRail, tbcMode: tbc.mode }));
+const settingsView = () => ({ railMode, tbcMode: tbc.mode, payouts });
+
+app.get("/settings", (_req, res) => res.json(settingsView()));
 
 app.post("/settings", (req, res) => {
-  const { rail } = z.object({ rail: PaymentRail }).parse(req.body);
-  currentRail = rail;
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ rail }));
-  audit.append({ actor: "guardian", action: "payment_rail_changed", orderId: null, decision: "info", reason: rail });
-  res.json({ rail: currentRail, tbcMode: tbc.mode });
+  const { railMode: mode } = z.object({ railMode: RailModeSchema }).parse(req.body);
+  railMode = mode;
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ railMode }));
+  audit.append({ actor: "guardian", action: "payment_rail_changed", orderId: null, decision: "info", reason: railMode });
+  res.json(settingsView());
 });
 
 /** The bank POSTs { PaymentId } here on a final status; we never trust the body — we re-read the payment. */
@@ -501,7 +522,7 @@ const port = PORT;
 const server = app.listen(port, () => {
   audit.append({ actor: "policy", action: "service_started", decision: "info", reason: `port ${port}` });
   console.log(`Policy / Firewall listening on http://localhost:${port}`);
-  console.log(`  payment rail: ${currentRail} · TBC: ${tbc.mode === "mock" ? "mock (set TBC_* in .env for the real sandbox)" : "real sandbox"}`);
+  console.log(`  payment rail: ${railMode === "auto" ? "auto (each supplier's payout choice)" : railMode} · TBC: ${tbc.mode === "mock" ? "mock (set TBC_* in .env for the real sandbox)" : "real sandbox"}`);
 });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") {

@@ -69,6 +69,19 @@ export const Supplier = z.object({
 });
 export type Supplier = z.infer<typeof Supplier>;
 
+/**
+ * How a supplier wants to be paid — chosen at onboarding.
+ *  solana: has a Solana address (e.g. CityPay account, exchange or own wallet) → on-chain escrow
+ *  bank:   bank account only → TBC card pre-authorization; Solana keeps the evidence
+ */
+export const SupplierPayout = z.object({
+  method: z.enum(["solana", "bank"]),
+  provider: z.string(),
+  asset: z.string(),
+  settlesTo: z.string(),
+});
+export type SupplierPayout = z.infer<typeof SupplierPayout>;
+
 /** Historical consumption of one item in one month. */
 export const ConsumptionRecord = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/),

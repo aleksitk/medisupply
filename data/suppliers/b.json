@@ -3,7 +3,13 @@
   "supplier": {
     "id": "supplier-b",
     "name": "BioLab Supply (fictional)",
-    "hasColdChainTransport": true
+    "hasColdChainTransport": true,
+    "payout": {
+      "method": "solana",
+      "provider": "საკუთარი საფულე",
+      "asset": "USDT",
+      "settlesTo": "Solana საფულე"
+    }
   },
   "products": [
     {
