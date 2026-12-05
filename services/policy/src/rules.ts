@@ -82,9 +82,20 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
     findings.push(...scanForInjection(`catalog:${line.sku}`, product.description));
   }
 
-  // 5. Injection in anything untrusted that reached this decision
+  // 5. Injection in anything untrusted that reached this decision.
+  //    Supplier vetting: a supplier that tries to manipulate agents in ANY of its products is not trusted at all.
+  const cartSkus = new Set(c.lines.map((l) => l.sku));
+  for (const p of Object.values(ctx.products)) {
+    if (p.supplierId === c.supplierId && !cartSkus.has(p.sku)) {
+      findings.push(...scanForInjection(`catalog:${p.sku}`, p.description));
+    }
+  }
   findings.push(...scanForInjection("agent:justification", justification));
-  if (findings.length > 0) block.push(`Prompt-injection patterns detected (${findings.map((f) => f.patternId).join(", ")})`);
+  if (findings.length > 0) {
+    const sources = [...new Set(findings.map((f) => f.source))].join(", ");
+    const patterns = [...new Set(findings.map((f) => f.patternId))].join(", ");
+    block.push(`Prompt injection detected in ${sources} (${patterns}) — supplier not trusted`);
+  }
 
   // 6. Budget (hard limit)
   if (ctx.spentThisMonthTetri + c.totalTetri > m.monthlyBudgetTetri) {
@@ -99,8 +110,12 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
   }
   for (const [itemKey, units] of Object.entries(unitsByItem)) {
     const typical = ctx.monthlyUnitsByItem[itemKey];
-    if (typical && units > typical * m.anomalyMultiplier) {
-      escalate.push(`${units} units of ${itemKey} is more than ${m.anomalyMultiplier}× a typical month (${typical})`);
+    if (!typical) continue;
+    // small-count items (e.g. 1–2 reagent kits a month) get at least 2 packs of headroom
+    const packSize = Object.values(ctx.products).find((p) => p.itemKey === itemKey)?.unitsPerPack ?? 1;
+    const threshold = Math.max(typical * m.anomalyMultiplier, typical + 2 * packSize);
+    if (units > threshold) {
+      escalate.push(`${units} units of ${itemKey} is above the usual-month threshold (${threshold}; typical ${typical})`);
     }
   }
 

@@ -9,6 +9,6 @@ keys/
 *.sqlite
 *.sqlite-journal
 .DS_Store
-
+photos/
 # runtime state (audit log, orders, signed mandate)
 data/runtime/

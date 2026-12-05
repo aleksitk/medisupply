@@ -1,0 +1,139 @@
+export type OrderStatus =
+  | "draft" | "blocked" | "awaiting_approval" | "approved" | "escrow_locked"
+  | "delivered" | "released" | "disputed" | "refunded" | "cancelled";
+
+export type Order = {
+  id: string;
+  status: OrderStatus;
+  amountTetri: number;
+  releasedTetri: number;
+  refundedTetri: number;
+  justification: string;
+  approvedBy: string | null;
+  createdAt: string;
+  cart: {
+    body: {
+      supplierId: string;
+      requiresColdChain: boolean;
+      lines: Array<{ sku: string; quantityPacks: number; unitPriceTetri: number; lineTotalTetri: number }>;
+    };
+  };
+  evaluation: { decision: "allow" | "escalate" | "block"; reasons: string[] };
+  explorer: { lock: string | null; settle: string | null };
+};
+
+export type AuditEntry = {
+  seq: number;
+  timestamp: string;
+  actor: string;
+  action: string;
+  orderId: string | null;
+  decision: "allow" | "block" | "escalate" | "info";
+  reason: string;
+  solanaTx: string | null;
+  hash: string;
+};
+
+export type Budget = {
+  monthlyBudgetGel: number;
+  spentThisMonthGel: number;
+  remainingBudgetGel: number;
+  onChainAllowanceGel: number;
+};
+
+export type ShelfItem = { itemKey: string; nameKa: string; unit: string; onHand: number; perMonthAverage: number; daysLeft: number };
+
+export type AgentEvent =
+  | { type: "tool_call"; name: string; args: unknown }
+  | { type: "tool_result"; name: string; result: unknown }
+  | { type: "message"; text: string }
+  | { type: "error"; text: string }
+  | { type: "done" };
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((body as { error?: string }).error ?? `${res.status} ${res.statusText}`);
+  return body as T;
+}
+
+const post = <T,>(url: string, data: unknown) =>
+  request<T>(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+
+export const api = {
+  budget: () => request<Budget>("/api/policy/budget"),
+  orders: () => request<Order[]>("/api/policy/orders"),
+  order: (id: string) => request<Order & { audit: AuditEntry[] }>(`/api/policy/orders/${id}`),
+  evidence: (id: string) => request<Evidence>(`/api/policy/orders/${id}/evidence`),
+  decide: (id: string, approve: boolean) => post<Order>(`/api/policy/approvals/${id}`, { approve, approver: "clinic-admin" }),
+  audit: () => request<AuditEntry[]>("/api/policy/audit"),
+  verifyAudit: () => request<{ valid: boolean; brokenAt: number | null }>("/api/policy/audit/verify"),
+  shelf: () => request<ShelfItem[]>("/api/agent/inventory"),
+  take: (itemKey: string, qty: number) => post<{ onHand: number }>(`/api/agent/inventory/${itemKey}/take`, { qty }),
+  resetChat: (sessionId: string) => post("/api/agent/chat/reset", { sessionId }),
+  deliver: (orderId: string, sensorProfile: string, photo: { base64: string; mimeType: string } | null) =>
+    post<DeliveryResult>("/api/courier/deliveries", { orderId, sensorProfile, photo }),
+};
+
+export type Evidence = {
+  sensorLog: { readings: Array<{ body: { timestamp: string; temperatureC: number } }> } | null;
+  coldChain: ColdChain | null;
+  vision: unknown;
+  settlement: Settlement;
+  evidenceHash: string;
+};
+export type ColdChain = {
+  readings: number;
+  signaturesValid: boolean;
+  breachMinutes: number;
+  maxTemperatureC: number | null;
+  range: { minC: number; maxC: number };
+  problems: string[];
+};
+export type Settlement = { hold: boolean; releaseTetri: number; refundTetri: number; reasons: string[] };
+export type DeliveryResult = Order & { settlement: Settlement; coldChain: ColdChain | null; vision: unknown };
+
+/** POST /chat answers with Server-Sent Events; read them as they arrive. */
+export async function streamChat(sessionId: string, message: string, onEvent: (e: AgentEvent) => void) {
+  const res = await fetch("/api/agent/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sessionId, message }),
+  });
+  if (!res.ok || !res.body) throw new Error(`აგენტის სერვერი არ პასუხობს (${res.status})`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      if (chunk.startsWith("data: ")) onEvent(JSON.parse(chunk.slice(6)) as AgentEvent);
+    }
+  }
+}
+
+export const gel = (tetri: number) => `${(tetri / 100).toLocaleString("ka-GE", { maximumFractionDigits: 2 })} ₾`;
+
+export const STATUS_KA: Record<OrderStatus, string> = {
+  draft: "მონახაზი",
+  blocked: "დაბლოკილი",
+  awaiting_approval: "ელოდება დადასტურებას",
+  approved: "დადასტურებული",
+  escrow_locked: "ესქროუში ჩაკეტილი",
+  delivered: "მიწოდებული",
+  released: "გადახდილი მომწოდებელზე",
+  disputed: "შეჩერებული (დავა)",
+  refunded: "დაბრუნებული",
+  cancelled: "გაუქმებული",
+};
+
+export const SUPPLIER_KA: Record<string, string> = {
+  "supplier-a": "MedLine Georgia",
+  "supplier-b": "BioLab Supply",
+  "supplier-c": "QuickMed",
+};

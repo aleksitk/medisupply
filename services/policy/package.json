@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/server.ts",
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@medisupply/shared": "*",
     "@medisupply/solana": "*",
     "@medisupply/suppliers": "*",

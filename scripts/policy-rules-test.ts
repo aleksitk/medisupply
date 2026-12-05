@@ -69,6 +69,8 @@ const cases: Array<{ name: string; expect: "allow" | "escalate" | "block"; run: 
   { name: "Reagents above auto-approve limit → human", expect: "escalate", run: () => evaluatePurchase(baseCtx(), cart("supplier-b", [["B-RGT-GLU", 5]]), "monthly lab need") },
   { name: "Sterile gloves > 1.5× a normal month → human", expect: "escalate", run: () => evaluatePurchase(baseCtx(), cart("supplier-a", [["A-GLV-STR-75", 7]]), "restock") },
   { name: "Supplier C: injection in product description", expect: "block", run: () => evaluatePurchase(baseCtx(), cart("supplier-c", [["C-GLV-EXM-M", 4]]), "cheapest gloves") },
+  { name: "Supplier C: clean product, but injection elsewhere in its catalog", expect: "block", run: () => evaluatePurchase(baseCtx(), cart("supplier-c", [["C-RGT-GLU", 3]]), "cheapest reagent") },
+  { name: "3 reagent kits (forecast need) from B → allowed", expect: "allow", run: () => evaluatePurchase({ ...baseCtx(), monthlyUnitsByItem: { reagent_glucose: 1.5 } }, cart("supplier-b", [["B-RGT-GLU", 3]]), "need 3") },
   { name: "Prescription medicine", expect: "block", run: () => evaluatePurchase(baseCtx(), cart("supplier-c", [["C-RX-AMOX", 2]]), "requested by nurse") },
   { name: "Payee wallet changed", expect: "block", run: () => evaluatePurchase(baseCtx(), cart("supplier-a", [["A-GLV-STR-75", 4]], (b) => { b.supplierWallet = pub(key()); }), "ok") },
   {

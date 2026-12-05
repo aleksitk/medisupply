@@ -9,7 +9,9 @@ import { randomUUID } from "node:crypto";
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { z } from "zod";
-import { CartMandate } from "@medisupply/shared";
+import fs from "node:fs";
+import path from "node:path";
+import { CartMandate, SensorLog } from "@medisupply/shared";
 import { explorerTx, lockEscrow, remainingAllowanceTetri, settleEscrow } from "@medisupply/solana";
 import { AuditLog } from "./audit.ts";
 import { Store, type PolicyOrder } from "./store.ts";
@@ -21,7 +23,11 @@ import {
   loadProducts,
   loadRegistry,
 } from "./context.ts";
-import { loadDevnetConfig } from "@medisupply/solana";
+import { KEYS_DIR, loadDevnetConfig } from "@medisupply/solana";
+import { checkColdChain, computeSettlement, type ColdChainCheck } from "./verify.ts";
+import { checkDeliveryPhoto, type VisionResult } from "./vision.ts";
+import { sha256 } from "./audit.ts";
+import { runtimeFile } from "./paths.ts";
 
 const audit = new AuditLog();
 const store = new Store();
@@ -33,7 +39,7 @@ const escrow = loadEscrowContext();
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "15mb" }));
 
 const asyncRoute =
   (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response) =>
@@ -196,10 +202,34 @@ app.post(
   }),
 );
 
-/**
- * Settle an escrow: release to supplier and/or refund to clinic.
- * Called by the delivery-verification step (vision + cold-chain), never by the agent directly.
- */
+async function settleOrder(order: PolicyOrder, releaseTetri: number, refundTetri: number, reason: string, evidenceHash?: string) {
+  if (!order.escrowAccount) throw new Error("Order has no escrow account");
+  const pre = audit.append({
+    actor: "policy",
+    action: "settlement_decided",
+    orderId: order.id,
+    decision: refundTetri > 0 ? "block" : "allow",
+    reason: `${reason} — release ${releaseTetri / 100} GEL, refund ${refundTetri / 100} GEL`,
+    input: evidenceHash ?? null,
+  });
+  const tx = await settleEscrow(escrow, {
+    orderId: order.id,
+    escrowAccount: order.escrowAccount,
+    supplierWallet: order.cart.body.supplierWallet,
+    releaseTetri,
+    refundTetri,
+    auditHash: pre.hash,
+  });
+  audit.append({ actor: "policy", action: "escrow_settled", orderId: order.id, decision: "info", reason, solanaTx: tx.signature });
+  return store.update(order.id, {
+    status: refundTetri > 0 ? "refunded" : "released",
+    releasedTetri: releaseTetri,
+    refundedTetri: refundTetri,
+    txs: { ...order.txs, settle: tx.signature },
+  });
+}
+
+/** Manual settlement (admin / dispute resolution). */
 app.post(
   "/orders/:id/settle",
   asyncRoute(async (req, res) => {
@@ -210,34 +240,102 @@ app.post(
     if (!order?.escrowAccount || !["escrow_locked", "delivered", "disputed"].includes(order.status)) {
       return res.status(409).json({ error: "Order has no open escrow" });
     }
-    const pre = audit.append({
-      actor: "policy",
-      action: "settlement_decided",
-      orderId: order.id,
-      decision: refundTetri > 0 ? "block" : "allow",
-      reason: `${reason} — release ${releaseTetri / 100} GEL, refund ${refundTetri / 100} GEL`,
-    });
-    const tx = await settleEscrow(escrow, {
-      orderId: order.id,
-      escrowAccount: order.escrowAccount,
-      supplierWallet: order.cart.body.supplierWallet,
-      releaseTetri,
-      refundTetri,
-      auditHash: pre.hash,
-    });
-    audit.append({ actor: "policy", action: "escrow_settled", orderId: order.id, decision: "info", reason, solanaTx: tx.signature });
-    res.json(
-      view(
-        store.update(order.id, {
-          status: refundTetri > 0 ? "refunded" : "released",
-          releasedTetri: releaseTetri,
-          refundedTetri: refundTetri,
-          txs: { ...order.txs, settle: tx.signature },
-        }),
-      ),
-    );
+    res.json(view(await settleOrder(order, releaseTetri, refundTetri, `manual: ${reason}`)));
   }),
 );
+
+const SENSOR_PUB_FILE = path.join(KEYS_DIR, "sensor.pub.json");
+const DISPUTES_DIR = runtimeFile("disputes");
+fs.mkdirSync(DISPUTES_DIR, { recursive: true });
+
+/**
+ * Delivery callback (from the courier / receiving nurse):
+ * verify cold chain (signed sensor log) + delivery photo (vision) → release, partial refund, or hold.
+ */
+app.post(
+  "/orders/:id/delivery",
+  asyncRoute(async (req, res) => {
+    const { sensorLog, photo } = z
+      .object({
+        sensorLog: SensorLog.nullable(),
+        photo: z.object({ base64: z.string().min(1), mimeType: z.string() }).nullable(),
+      })
+      .parse(req.body);
+    const order = store.get(req.params.id!);
+    // "disputed" = held for missing/untrusted evidence; new evidence may be submitted again
+    if (!order || !["escrow_locked", "disputed"].includes(order.status)) {
+      return res.status(409).json({ error: "Order is not awaiting delivery" });
+    }
+
+    audit.append({
+      actor: "courier",
+      action: "delivery_received",
+      orderId: order.id,
+      decision: "info",
+      reason: `sensor readings: ${sensorLog?.readings.length ?? 0}, photo: ${photo ? "yes" : "no"}`,
+      input: { sensorLog, photoSha256: photo ? sha256(photo.base64) : null },
+    });
+    store.update(order.id, { status: "delivered" });
+
+    // 1. cold chain
+    let coldChain: ColdChainCheck | null = null;
+    const coldLine = order.cart.body.lines.map((l) => products[l.sku]).find((p) => p?.coldChain);
+    if (order.cart.body.requiresColdChain && coldLine?.coldChain) {
+      const sensor = fs.existsSync(SENSOR_PUB_FILE)
+        ? (JSON.parse(fs.readFileSync(SENSOR_PUB_FILE, "utf8")) as { sensorId: string; publicKey: string })
+        : { sensorId: "unregistered", publicKey: "" };
+      coldChain = checkColdChain(sensorLog, coldLine.coldChain, sensor, order.id);
+      audit.append({
+        actor: "sensor",
+        action: "cold_chain_checked",
+        orderId: order.id,
+        decision: coldChain.problems.length ? "block" : "allow",
+        reason: coldChain.problems.join(" | ") || `OK: ${coldChain.readings} signed readings, max ${coldChain.maxTemperatureC}°C`,
+        input: sensorLog,
+      });
+    }
+
+    // 2. vision
+    let vision: VisionResult | null = null;
+    if (photo) {
+      try {
+        vision = await checkDeliveryPhoto(
+          photo,
+          order.cart.body.lines.map((l) => ({ sku: l.sku, quantityPacks: l.quantityPacks, product: products[l.sku]! })),
+        );
+        audit.append({ actor: "policy", action: "vision_checked", orderId: order.id, decision: "info", reason: vision.overallNotes, input: vision });
+      } catch (err) {
+        audit.append({
+          actor: "policy",
+          action: "vision_failed",
+          orderId: order.id,
+          decision: "escalate",
+          reason: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    // 3. decision + evidence pack
+    const settlement = computeSettlement(order, products, coldChain, vision);
+    const evidence = { orderId: order.id, cart: order.cart.body, coldChain, sensorLog, vision, photoSha256: photo ? sha256(photo.base64) : null, settlement, decidedAt: new Date().toISOString() };
+    const evidenceHash = sha256(evidence);
+    fs.writeFileSync(path.join(DISPUTES_DIR, `${order.id}.json`), JSON.stringify({ ...evidence, evidenceHash }, null, 2));
+
+    if (settlement.hold) {
+      audit.append({ actor: "policy", action: "escrow_held", orderId: order.id, decision: "escalate", reason: settlement.reasons.join(" | "), input: evidenceHash });
+      return res.json({ ...view(store.update(order.id, { status: "disputed" })), settlement, coldChain, vision });
+    }
+    const settled = await settleOrder(order, settlement.releaseTetri, settlement.refundTetri, settlement.reasons.join(" | "), evidenceHash);
+    res.json({ ...view(settled), settlement, coldChain, vision });
+  }),
+);
+
+/** Evidence pack (for disputes and the admin UI). */
+app.get("/orders/:id/evidence", (req, res) => {
+  const file = path.join(DISPUTES_DIR, `${req.params.id}.json`);
+  if (!fs.existsSync(file)) return res.status(404).json({ error: "No evidence yet" });
+  res.type("application/json").send(fs.readFileSync(file, "utf8"));
+});
 
 app.get("/orders", (_req, res) => res.json(store.orders().map(view)));
 app.get("/orders/:id", (req, res) => {

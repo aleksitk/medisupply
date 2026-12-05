@@ -20,8 +20,9 @@ export function getConnection(): Connection {
 /** Keypairs live in ./keys (gitignored). Never commit them. */
 export const KEYS_DIR = path.resolve(process.cwd(), "keys");
 
-export type Role = "clinic" | "policy" | "supplier-a" | "supplier-b" | "supplier-c";
-export const ROLES: Role[] = ["clinic", "policy", "supplier-a", "supplier-b", "supplier-c"];
+/** "sensor" is the cold-chain sensor's ed25519 signing key (no SOL needed, not in ROLES). */
+export type Role = "clinic" | "policy" | "supplier-a" | "supplier-b" | "supplier-c" | "sensor";
+export const ROLES = ["clinic", "policy", "supplier-a", "supplier-b", "supplier-c"] as const;
 
 const keyPath = (role: Role) => path.join(KEYS_DIR, `${role}.keypair.json`);
 

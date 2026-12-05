@@ -14,16 +14,23 @@
     "devnet:setup": "tsx scripts/devnet-setup.ts",
     "devnet:escrow-demo": "tsx scripts/escrow-demo.ts",
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",
-    "policy": "tsx services/policy/src/server.ts",
+    "policy": "node --no-deprecation --import tsx services/policy/src/server.ts",
     "mandate:create": "tsx scripts/create-mandate.ts",
     "policy:test": "tsx scripts/policy-rules-test.ts",
-    "agent": "tsx services/agent/src/cli.ts"
+    "agent": "node --no-deprecation --import tsx services/agent/src/cli.ts",
+    "deliver": "node --no-deprecation --import tsx scripts/deliver.ts",
+    "verify:test": "tsx scripts/verify-test.ts",
+    "agent:server": "node --no-deprecation --import tsx services/agent/src/server.ts",
+    "courier": "node --no-deprecation --import tsx services/courier/src/server.ts",
+    "web": "npm run dev -w @medisupply/web",
+    "dev": "concurrently -k -n policy,agent,courier,web -c blue,magenta,yellow,green \"npm run policy\" \"npm run agent:server\" \"npm run courier\" \"npm run web\""
   },
   "devDependencies": {
     "@types/bs58": "^4.0.4",
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.25",
     "@types/node": "^22.10.0",
+    "concurrently": "^9.2.5",
     "dotenv": "^16.6.1",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
