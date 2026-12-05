@@ -69,14 +69,20 @@ export async function checkDeliveryPhoto(
         const res = await ai.models.generateContent({
           model,
           contents: [{ role: "user", parts: [{ inlineData: { data: photo.base64, mimeType: photo.mimeType } }, { text: prompt }] }],
-          config: { responseMimeType: "application/json", responseJsonSchema: SCHEMA, temperature: 0 },
+          config: {
+            responseMimeType: "application/json",
+            responseJsonSchema: SCHEMA,
+            temperature: 0,
+            httpOptions: { timeout: 45_000, retryOptions: { attempts: 1 } },
+          },
         });
         const text = res.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
         return VisionResult.parse(JSON.parse(text));
       } catch (err) {
         lastError = err;
         const status = (err as { status?: number }).status;
-        if (status !== 429 && status !== 500 && status !== 503) break; // not transient → try next model
+        const timedOut = /timed? ?out|abort/i.test(err instanceof Error ? err.message : String(err));
+        if (status !== 429 && status !== 500 && status !== 503 && !timedOut) break; // not transient → try next model
         await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
       }
     }

@@ -34,7 +34,8 @@ const MAX_CONSECUTIVE_ERRORS = 3;
 export type AgentEvent =
   | { type: "tool_call"; name: string; args: unknown }
   | { type: "tool_result"; name: string; result: unknown }
-  | { type: "message"; text: string };
+  | { type: "message"; text: string }
+  | { type: "status"; text: string };
 
 export class ProcurementAgent {
   private readonly tools = new ToolBox();
@@ -45,6 +46,8 @@ export class ProcurementAgent {
   }
 
   async ask(userText: string, onEvent: (e: AgentEvent) => void = () => {}): Promise<string> {
+    this.session.onStatus = (text) => onEvent({ type: "status", text });
+    onEvent({ type: "status", text: "აგენტი ფიქრობს…" });
     let turn: ModelTurn = await this.session.sendUser(userText);
     let consecutiveErrors = 0;
 

@@ -33,6 +33,7 @@ export function NurseChat() {
   const [items, setItems] = useState<Item[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,6 +41,8 @@ export function NurseChat() {
   }, [items]);
 
   const onEvent = useCallback((e: AgentEvent) => {
+    if (e.type === "status") return setStatus(e.text);
+    if (e.type === "tool_call") setStatus("");
     setItems((prev) => {
       if (e.type === "tool_call") return [...prev, { kind: "tool", name: e.name, args: e.args }];
       if (e.type === "tool_result") {
@@ -70,6 +73,7 @@ export function NurseChat() {
       onEvent({ type: "error", text: e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy(false);
+      setStatus("");
     }
   }
 
@@ -114,7 +118,7 @@ export function NurseChat() {
               </div>
             ),
           )}
-          {busy && items[items.length - 1]?.kind === "user" && <p className="thinking">აგენტი იწყებს მუშაობას…</p>}
+          {busy && (status || items[items.length - 1]?.kind === "user") && <p className="thinking">{status || "აგენტი იწყებს მუშაობას…"}</p>}
           <div ref={endRef} />
         </div>
         <form

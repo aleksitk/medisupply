@@ -27,6 +27,7 @@ app.post("/chat", async (req, res) => {
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const send = (event: unknown) => res.write(`data: ${JSON.stringify(event)}\n\n`);
+  const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 15_000);
 
   try {
     let agent = sessions.get(sessionId);
@@ -39,6 +40,7 @@ app.post("/chat", async (req, res) => {
   } catch (err) {
     send({ type: "error", text: err instanceof Error ? err.message : String(err) });
   } finally {
+    clearInterval(heartbeat);
     res.end();
   }
 });

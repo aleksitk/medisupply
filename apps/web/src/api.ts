@@ -48,6 +48,7 @@ export type AgentEvent =
   | { type: "tool_call"; name: string; args: unknown }
   | { type: "tool_result"; name: string; result: unknown }
   | { type: "message"; text: string }
+  | { type: "status"; text: string }
   | { type: "error"; text: string }
   | { type: "done" };
 

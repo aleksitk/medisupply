@@ -13,7 +13,12 @@ export interface LlmSession {
   sendUser(text: string): Promise<ModelTurn>;
   /** Return tool results to the model and get its next turn. */
   sendToolResults(results: ToolResult[]): Promise<ModelTurn>;
+  /** Optional: progress notes for the UI (retries, fallback). */
+  onStatus?: (text: string) => void;
 }
+
+/** One model call may not hang the chat: give up after this and retry. */
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export class GeminiSession implements LlmSession {
   private readonly ai: GoogleGenAI;
@@ -37,6 +42,7 @@ export class GeminiSession implements LlmSession {
 
   /** Set once the main model fails: the rest of the session stays on the fallback (no repeated waits). */
   private onFallback = false;
+  onStatus?: (text: string) => void;
 
   /** Models tried in order: the main one, then the fallback (if set and different). */
   private get models(): string[] {
@@ -61,6 +67,8 @@ export class GeminiSession implements LlmSession {
               systemInstruction: this.systemPrompt,
               tools: [{ functionDeclarations: this.declarations }],
               temperature: 0.2,
+              // our own retry loop below decides; the SDK must not wait minutes on its own
+              httpOptions: { timeout: REQUEST_TIMEOUT_MS, retryOptions: { attempts: 1 } },
             },
           });
           const content = response.candidates?.[0]?.content;
@@ -76,15 +84,26 @@ export class GeminiSession implements LlmSession {
         } catch (err) {
           lastError = err;
           const status = (err as { status?: number }).status;
-          if (status !== 429 && status !== 500 && status !== 503) throw err;
+          const message = err instanceof Error ? err.message : String(err);
+          const timedOut = /timed? ?out|abort/i.test(message) || (err as { name?: string }).name === "AbortError";
+          if (status !== 429 && status !== 500 && status !== 503 && !timedOut) throw err;
           const waitMs = 2000 * 2 ** attempt;
-          console.error(`  ⏳ Gemini ${model} returned ${status}, retrying in ${waitMs / 1000}s…`);
+          const why = timedOut ? `did not answer in ${REQUEST_TIMEOUT_MS / 1000}s` : `returned ${status}`;
+          console.error(`  ⏳ Gemini ${model} ${why}, retrying in ${waitMs / 1000}s…`);
+          this.onStatus?.(
+            timedOut
+              ? `Gemini არ პასუხობს, ვცდი ხელახლა (${attempt + 1}/3)…`
+              : status === 429
+                ? `Gemini-ის ლიმიტი, ვიცდი ${waitMs / 1000} წამს (${attempt + 1}/3)…`
+                : `Gemini გადატვირთულია, ვიცდი ${waitMs / 1000} წამს (${attempt + 1}/3)…`,
+          );
           await new Promise((r) => setTimeout(r, waitMs));
         }
       }
       if (model === this.model) {
         this.onFallback = true;
         console.error(`  ↪ ${model} is overloaded — using the fallback model for the rest of this session`);
+        this.onStatus?.("ძირითადი მოდელი არ პასუხობს, გადავდივარ სარეზერვოზე…");
       }
     }
     throw lastError;
