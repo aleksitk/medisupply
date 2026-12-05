@@ -3,7 +3,7 @@
   "items": [
     {
       "itemKey": "gloves_sterile",
-      "onHandUnits": 40
+      "onHandUnits": 39
     },
     {
       "itemKey": "gloves_exam",
@@ -23,7 +23,7 @@
     },
     {
       "itemKey": "iv_catheter",
-      "onHandUnits": 35
+      "onHandUnits": 34
     },
     {
       "itemKey": "infusion_set",
@@ -31,7 +31,7 @@
     },
     {
       "itemKey": "gauze_sterile",
-      "onHandUnits": 120
+      "onHandUnits": 118
     },
     {
       "itemKey": "disinfectant",

@@ -11,7 +11,7 @@ import cors from "cors";
 import { z } from "zod";
 import fs from "node:fs";
 import path from "node:path";
-import { CartMandate, PaymentRail, SensorLog } from "@medisupply/shared";
+import { CartMandate, DespatchAdvice, PaymentRail, SensorLog, verifyBody } from "@medisupply/shared";
 import { explorerTx, lockEscrow, remainingAllowanceTetri, settleEscrow } from "@medisupply/solana";
 import { AuditLog } from "./audit.ts";
 import { Store, type PolicyOrder } from "./store.ts";
@@ -25,7 +25,7 @@ import {
   loadRegistry,
 } from "./context.ts";
 import { KEYS_DIR, loadDevnetConfig } from "@medisupply/solana";
-import { checkColdChain, computeSettlement, strictestRange, type ColdChainCheck } from "./verify.ts";
+import { checkColdChain, checkReceiving, computeSettlement, strictestRange, type ColdChainCheck, type ReceivingCheck } from "./verify.ts";
 import { checkDeliveryPhoto, type VisionResult } from "./vision.ts";
 import { sha256 } from "./audit.ts";
 import { runtimeFile } from "./paths.ts";
@@ -389,16 +389,51 @@ const DISPUTES_DIR = runtimeFile("disputes");
 fs.mkdirSync(DISPUTES_DIR, { recursive: true });
 
 /**
+ * Despatch advice from the supplier (before the goods arrive): which packs, lot, expiry, serial.
+ * Must be signed by the supplier's registered key — so the supplier cannot later deny what it declared.
+ */
+app.post(
+  "/orders/:id/despatch-advice",
+  asyncRoute(async (req, res) => {
+    const { advice } = z.object({ advice: DespatchAdvice }).parse(req.body);
+    const order = store.get(req.params.id!);
+    if (!order || !["awaiting_payment", "escrow_locked", "disputed"].includes(order.status)) {
+      return res.status(409).json({ error: "Order is not awaiting delivery" });
+    }
+    const registered = registry[order.cart.body.supplierId];
+    const signedOk =
+      !!registered && advice.supplier.publicKey === registered.signingKey && verifyBody(advice.body, advice.supplier.publicKey, advice.supplier.signature);
+    if (!signedOk || advice.body.orderId !== order.id || advice.body.supplierId !== order.cart.body.supplierId) {
+      audit.append({ actor: "supplier", action: "despatch_advice_rejected", orderId: order.id, decision: "block", reason: "Signature or order/supplier mismatch" });
+      return res.status(400).json({ error: "Despatch advice is not signed by this order's supplier" });
+    }
+    const declared = order.cart.body.lines.map((l) => `${l.sku} ${advice.body.packs.filter((p) => p.sku === l.sku).length}/${l.quantityPacks}`);
+    const short = order.cart.body.lines.some((l) => advice.body.packs.filter((p) => p.sku === l.sku).length < l.quantityPacks);
+    audit.append({
+      actor: "supplier",
+      action: "despatch_advice_received",
+      orderId: order.id,
+      decision: short ? "escalate" : "info",
+      reason: `waybill ${advice.body.waybillNumber}: ${declared.join(", ")} packs declared`,
+      input: advice,
+    });
+    res.json(view(store.update(order.id, { asn: advice })));
+  }),
+);
+
+/**
  * Delivery callback (from the courier / receiving nurse):
  * verify cold chain (signed sensor log) + delivery photo (vision) → release, partial refund, or hold.
  */
 app.post(
   "/orders/:id/delivery",
   asyncRoute(async (req, res) => {
-    const { sensorLog, photo } = z
+    const { sensorLog, photo, scans } = z
       .object({
         sensorLog: SensorLog.nullable(),
         photo: z.object({ base64: z.string().min(1), mimeType: z.string() }).nullable(),
+        /** GS1 codes scanned off the arriving packs */
+        scans: z.array(z.string().max(200)).max(500).nullable().optional(),
       })
       .parse(req.body);
     const order = store.get(req.params.id!);
@@ -412,8 +447,8 @@ app.post(
       action: "delivery_received",
       orderId: order.id,
       decision: "info",
-      reason: `sensor readings: ${sensorLog?.readings.length ?? 0}, photo: ${photo ? "yes" : "no"}`,
-      input: { sensorLog, photoSha256: photo ? sha256(photo.base64) : null },
+      reason: `sensor readings: ${sensorLog?.readings.length ?? 0}, scanned packs: ${scans?.length ?? 0}, photo: ${photo ? "yes" : "no"}`,
+      input: { sensorLog, scans: scans ?? null, photoSha256: photo ? sha256(photo.base64) : null },
     });
     store.update(order.id, { status: "delivered" });
 
@@ -458,18 +493,46 @@ app.post(
       }
     }
 
-    // 3. decision + evidence pack
-    const settlement = computeSettlement(order, products, coldChain, vision);
-    const evidence = { orderId: order.id, cart: order.cart.body, coldChain, sensorLog, vision, photoSha256: photo ? sha256(photo.base64) : null, settlement, decidedAt: new Date().toISOString() };
+    // 3. scanned packs vs signed waybill vs cart
+    let receiving: ReceivingCheck | null = null;
+    if (scans?.length) {
+      receiving = checkReceiving(order, products, order.asn ?? null, scans);
+      audit.append({
+        actor: "nurse",
+        action: "packs_scanned",
+        orderId: order.id,
+        decision: receiving.problems.length ? "escalate" : "allow",
+        reason:
+          receiving.lines.map((l) => `${l.sku} ${l.acceptedPacks}/${l.expectedPacks} accepted`).join(", ") +
+          (receiving.problems.length ? ` | ${receiving.problems.join(" | ")}` : ""),
+        input: { scans, waybill: receiving.waybillNumber },
+      });
+    }
+
+    // 4. decision + evidence pack
+    const settlement = computeSettlement(order, products, coldChain, vision, new Date(), receiving);
+    const evidence = {
+      orderId: order.id,
+      cart: order.cart.body,
+      despatchAdvice: order.asn ?? null,
+      scans: scans ?? null,
+      receiving,
+      coldChain,
+      sensorLog,
+      vision,
+      photoSha256: photo ? sha256(photo.base64) : null,
+      settlement,
+      decidedAt: new Date().toISOString(),
+    };
     const evidenceHash = sha256(evidence);
     fs.writeFileSync(path.join(DISPUTES_DIR, `${order.id}.json`), JSON.stringify({ ...evidence, evidenceHash }, null, 2));
 
     if (settlement.hold) {
       audit.append({ actor: "policy", action: "escrow_held", orderId: order.id, decision: "escalate", reason: settlement.reasons.join(" | "), input: evidenceHash });
-      return res.json({ ...view(store.update(order.id, { status: "disputed" })), settlement, coldChain, vision });
+      return res.json({ ...view(store.update(order.id, { status: "disputed" })), settlement, coldChain, vision, receiving });
     }
     const settled = await settleOrder(order, settlement.releaseTetri, settlement.refundTetri, settlement.reasons.join(" | "), evidenceHash);
-    res.json({ ...view(settled), settlement, coldChain, vision });
+    res.json({ ...view(settled), settlement, coldChain, vision, receiving });
   }),
 );
 

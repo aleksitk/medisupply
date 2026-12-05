@@ -4,8 +4,8 @@
  */
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { signBody, type SensorLog } from "@medisupply/shared";
-import { checkColdChain, computeSettlement } from "../services/policy/src/verify.ts";
+import { encodeGs1, signBody, type DespatchAdvice, type SensorLog } from "@medisupply/shared";
+import { checkColdChain, checkReceiving, computeSettlement } from "../services/policy/src/verify.ts";
 import { loadProducts } from "../services/policy/src/context.ts";
 import type { PolicyOrder } from "../services/policy/src/store.ts";
 import type { VisionResult } from "../services/policy/src/vision.ts";
@@ -51,6 +51,20 @@ const good = (sku: string, n: number) => ({ sku, countedPacks: n, productMatches
 const o = order([["B-GLV-STR-75", 2], ["B-RGT-GLU", 3]]); // 196 ₾ gloves + 960 ₾ reagent
 const now = new Date("2026-12-06T10:00:00Z");
 
+// ---- receiving: waybill + scans (gloves 2 packs + reagent 3 kits)
+const packsOf = (sku: string, n: number, serial0: number, expiry = "2028-06-30") =>
+  Array.from({ length: n }, (_, i) => ({ sku, gtin: products[sku]!.gtin!, lot: "24K1187", expiry, serial: String(serial0 + i) }));
+const asn = (packs: ReturnType<typeof packsOf>): DespatchAdvice => ({
+  body: { id: "asn-t", orderId: "ord-test", supplierId: "supplier-b", waybillNumber: "0123456789", shippedAt: "2026-12-06T06:00:00Z", packs },
+  supplier: { publicKey: "", signature: "" },
+});
+const fullPacks = [...packsOf("B-GLV-STR-75", 2, 100), ...packsOf("B-RGT-GLU", 3, 200)];
+const codes = (ps: ReturnType<typeof packsOf>) => ps.map((p) => encodeGs1(p));
+const okCold = () => checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test");
+const recv = (a: DespatchAdvice | null, scans: string[]) => checkReceiving(o, products, a, scans, now);
+const shortPacks = [...packsOf("B-GLV-STR-75", 2, 100), ...packsOf("B-RGT-GLU", 2, 200), ...packsOf("B-RGT-GLU", 1, 300, "2027-02-01")];
+const otherGtin = products["B-GWN-STR"]!.gtin!;
+
 const cases: Array<[string, () => ReturnType<typeof computeSettlement>, (s: ReturnType<typeof computeSettlement>) => boolean]> = [
   ["All OK → full release", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => !s.hold && s.refundTetri === 0 && s.releaseTetri === o.amountTetri],
   ["Moderate excursion 40 min (15–60) → held for clinical review", () => computeSettlement(o, products, checkColdChain(log(breachTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.hold],
@@ -67,6 +81,14 @@ const cases: Array<[string, () => ReturnType<typeof computeSettlement>, (s: Retu
   ["1 of 2 glove boxes missing → partial refund 98 ₾", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 1), good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 9800],
   ["Expiring reagent (3 months) → reagent refunded", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), { ...good("B-RGT-GLU", 3), expiryDate: "2027-03-01" }]), now), (s) => s.refundTetri === 96000],
   ["Damaged sterile glove box → gloves refunded", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([{ ...good("B-GLV-STR-75", 2), packagingDamaged: true }, good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 19600],
+  ["Scans match waybill and cart → full release, no photo needed", () => computeSettlement(o, products, okCold(), null, now, recv(asn(fullPacks), codes(fullPacks))), (s) => !s.hold && s.refundTetri === 0],
+  ["One reagent kit not received → refund 320 ₾", () => computeSettlement(o, products, okCold(), null, now, recv(asn(fullPacks), codes(fullPacks).slice(0, 4))), (s) => s.refundTetri === 32000],
+  ["One kit expires in < 180 days → refund 320 ₾", () => computeSettlement(o, products, okCold(), null, now, recv(asn(shortPacks), codes(shortPacks))), (s) => s.refundTetri === 32000],
+  ["Wrong product instead of a glove box → refund 98 ₾, item flagged", () => computeSettlement(o, products, okCold(), null, now, recv(asn(fullPacks), [encodeGs1({ gtin: otherGtin, expiry: "2028-01-01", lot: "X1", serial: "9" }), ...codes(fullPacks).slice(1)])), (s) => s.refundTetri === 9800 && s.reasons.some((r) => r.includes("not ordered"))],
+  ["Pack with a serial not on the signed waybill → not accepted", () => computeSettlement(o, products, okCold(), null, now, recv(asn(fullPacks), [...codes(fullPacks).slice(0, 4), encodeGs1({ ...fullPacks[4]!, serial: "666" })])), (s) => s.refundTetri === 32000 && s.reasons.some((r) => r.includes("not on waybill"))],
+  ["Same pack scanned twice → counted once", () => computeSettlement(o, products, okCold(), null, now, recv(asn(fullPacks), [...codes(fullPacks).slice(0, 4), codes(fullPacks)[3]!])), (s) => s.refundTetri === 32000 && s.reasons.some((r) => r.includes("duplicate"))],
+  ["No waybill → matched by GTIN only, full release", () => computeSettlement(o, products, okCold(), null, now, recv(null, codes(fullPacks))), (s) => !s.hold && s.refundTetri === 0],
+  ["Scans OK but photo shows damaged glove box → gloves refunded", () => computeSettlement(o, products, okCold(), vis([{ ...good("B-GLV-STR-75", 2), packagingDamaged: true }, good("B-RGT-GLU", 3)]), now, recv(asn(fullPacks), codes(fullPacks))), (s) => s.refundTetri === 19600],
 ];
 
 let failed = 0;

@@ -23,8 +23,20 @@ export type Order = {
   explorer: { lock: string | null; settle: string | null };
   rail: Rail;
   payout?: Payout | null;
+  asn?: Asn | null;
   tbc?: { payId: string; approvalUrl: string | null; status: string; mode: "sandbox" | "mock" } | null;
 };
+
+export type ShippedPack = { sku: string; gtin: string; lot: string; expiry: string; serial: string };
+export type Asn = { body: { id: string; waybillNumber: string; shippedAt: string; packs: ShippedPack[] } };
+export type Receiving = {
+  waybillNumber: string | null;
+  lines: Array<{ sku: string; expectedPacks: number; declaredPacks: number | null; scannedPacks: number; acceptedPacks: number; shortExpiryPacks: number; notOnWaybillPacks: number }>;
+  unexpected: Array<{ gtin: string; code: string }>;
+  problems: string[];
+  notes: string[];
+};
+export type Scenario = "complete" | "missing" | "short_expiry" | "wrong_item";
 
 export type Rail = "solana_escrow" | "tbc_sandbox";
 export type RailMode = "auto" | Rail;
@@ -85,8 +97,9 @@ export const api = {
   shelf: () => request<ShelfItem[]>("/api/agent/inventory"),
   take: (itemKey: string, qty: number) => post<{ onHand: number }>(`/api/agent/inventory/${itemKey}/take`, { qty }),
   resetChat: (sessionId: string) => post("/api/agent/chat/reset", { sessionId }),
-  deliver: (orderId: string, sensorProfile: string, photo: { base64: string; mimeType: string } | null) =>
-    post<DeliveryResult>("/api/courier/deliveries", { orderId, sensorProfile, photo }),
+  dispatch: (orderId: string, scenario: Scenario) => post<{ advice: Asn; physical: string[] }>("/api/courier/dispatch", { orderId, scenario }),
+  deliver: (orderId: string, sensorProfile: string, photo: { base64: string; mimeType: string } | null, scans: string[]) =>
+    post<DeliveryResult>("/api/courier/deliveries", { orderId, sensorProfile, photo, scans }),
 };
 
 export type Evidence = {
@@ -108,7 +121,18 @@ export type ColdChain = {
   notes: string[];
 };
 export type Settlement = { hold: boolean; releaseTetri: number; refundTetri: number; reasons: string[] };
-export type DeliveryResult = Order & { settlement: Settlement; coldChain: ColdChain | null; vision: unknown };
+export type DeliveryResult = Order & { settlement: Settlement; coldChain: ColdChain | null; vision: unknown; receiving: Receiving | null };
+
+/** Display-only GS1 helpers (the policy service does the authoritative parsing). */
+export function gs1Gtin(code: string): string | null {
+  const c = code.trim().replace(/^\]d2/, "");
+  return c.match(/\(01\)(\d{14})/)?.[1] ?? c.match(/^01(\d{14})/)?.[1] ?? null;
+}
+export function gs1Serial(code: string): string | null {
+  return code.match(/\(21\)([^(]+)/)?.[1] ?? null;
+}
+export const encodePack = (p: ShippedPack) =>
+  `(01)${p.gtin}(17)${p.expiry.slice(2, 4)}${p.expiry.slice(5, 7)}${p.expiry.slice(8, 10)}(10)${p.lot}(21)${p.serial}`;
 
 /** POST /chat answers with Server-Sent Events; read them as they arrive. */
 export async function streamChat(sessionId: string, message: string, onEvent: (e: AgentEvent) => void) {

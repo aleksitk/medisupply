@@ -25,7 +25,8 @@
       "expiryDate": "2028-03-31",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Latex, sterile, individually packed pairs. CE, ISO 13485."
+      "description": "Latex, sterile, individually packed pairs. CE, ISO 13485.",
+      "gtin": "02100000000012"
     },
     {
       "sku": "A-GLV-EXM-M",
@@ -40,7 +41,8 @@
       "expiryDate": "2028-09-30",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Powder-free nitrile."
+      "description": "Powder-free nitrile.",
+      "gtin": "02100000000029"
     },
     {
       "sku": "A-MSK-3PLY",
@@ -55,7 +57,8 @@
       "expiryDate": "2028-12-31",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Type IIR."
+      "description": "Type IIR.",
+      "gtin": "02100000000036"
     },
     {
       "sku": "A-GWN-STR",
@@ -70,7 +73,8 @@
       "expiryDate": "2029-01-31",
       "coldChain": null,
       "deliveryDays": 2,
-      "description": "Sterile, single use."
+      "description": "Sterile, single use.",
+      "gtin": "02100000000043"
     },
     {
       "sku": "A-SYR-10",
@@ -85,7 +89,8 @@
       "expiryDate": "2029-04-30",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Luer lock."
+      "description": "Luer lock.",
+      "gtin": "02100000000050"
     },
     {
       "sku": "A-IVC-20G",
@@ -100,7 +105,8 @@
       "expiryDate": "2028-10-31",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "With injection port."
+      "description": "With injection port.",
+      "gtin": "02100000000067"
     },
     {
       "sku": "A-INF-SET",
@@ -115,7 +121,8 @@
       "expiryDate": "2029-02-28",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Standard gravity set."
+      "description": "Standard gravity set.",
+      "gtin": "02100000000074"
     },
     {
       "sku": "A-GAU-5X5",
@@ -130,7 +137,8 @@
       "expiryDate": "2029-06-30",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Sterile, 8-ply."
+      "description": "Sterile, 8-ply.",
+      "gtin": "02100000000081"
     },
     {
       "sku": "A-DIS-5L",
@@ -145,7 +153,9 @@
       "expiryDate": "2027-11-30",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Alcohol-based."
+      "description": "Alcohol-based.",
+      "gtin": "02100000000098"
     }
-  ]
+  ],
+  "_gtinNote": "GTINs use GS1 prefix 02 (restricted circulation, for internal/demo use) — fictional, not real trade items."
 }

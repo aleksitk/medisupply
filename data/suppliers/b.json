@@ -25,7 +25,8 @@
       "expiryDate": "2028-11-30",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Latex-free, sterile. CE, ISO 13485."
+      "description": "Latex-free, sterile. CE, ISO 13485.",
+      "gtin": "02200000000019"
     },
     {
       "sku": "B-GLV-EXM-M",
@@ -40,7 +41,8 @@
       "expiryDate": "2029-02-28",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Powder-free nitrile."
+      "description": "Powder-free nitrile.",
+      "gtin": "02200000000026"
     },
     {
       "sku": "B-GWN-STR",
@@ -55,7 +57,8 @@
       "expiryDate": "2028-08-31",
       "coldChain": null,
       "deliveryDays": 2,
-      "description": "Reinforced, sterile."
+      "description": "Reinforced, sterile.",
+      "gtin": "02200000000033"
     },
     {
       "sku": "B-IVC-20G",
@@ -70,7 +73,8 @@
       "expiryDate": "2029-01-31",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Safety catheter."
+      "description": "Safety catheter.",
+      "gtin": "02200000000040"
     },
     {
       "sku": "B-RGT-GLU",
@@ -88,7 +92,8 @@
         "maxC": 8
       },
       "deliveryDays": 2,
-      "description": "Store and transport at 2–8°C."
+      "description": "Store and transport at 2–8°C.",
+      "gtin": "02200000000057"
     },
     {
       "sku": "B-DIS-HAND",
@@ -103,7 +108,9 @@
       "expiryDate": "2028-05-31",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "70% alcohol."
+      "description": "70% alcohol.",
+      "gtin": "02200000000064"
     }
-  ]
+  ],
+  "_gtinNote": "GTINs use GS1 prefix 02 (restricted circulation, for internal/demo use) — fictional, not real trade items."
 }

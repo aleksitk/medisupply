@@ -54,6 +54,8 @@ export const Product = z.object({
   /** e.g. "box of 100", "pack of 50 pairs" */
   packDescription: z.string(),
   unitsPerPack: z.number().int().positive(),
+  /** GS1 GTIN-14 of this exact pack (a different pack size has a different GTIN) */
+  gtin: z.string().regex(/^\d{14}$/).optional(),
   priceTetri: Tetri,
   stockPacks: z.number().int().nonnegative(),
   /** ISO date of the earliest expiry in current stock */

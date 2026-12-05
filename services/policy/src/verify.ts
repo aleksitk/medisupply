@@ -4,7 +4,7 @@
  *   2. vision:     structured result of checking the receiving nurse's photo
  * AI produces evidence; these rules (not the AI) decide where the money goes.
  */
-import { verifyBody, type ColdChainRange, type Product, type SensorLog } from "@medisupply/shared";
+import { parseGs1, verifyBody, type ColdChainRange, type DespatchAdvice, type Product, type SensorLog } from "@medisupply/shared";
 import type { PolicyOrder } from "./store.ts";
 import type { VisionResult } from "./vision.ts";
 
@@ -126,6 +126,110 @@ export function checkColdChain(
   return result;
 }
 
+/* ------------------------------------------------------------------ receiving (scan vs waybill vs cart) */
+
+export type ReceivingLine = {
+  sku: string;
+  expectedPacks: number; // ordered (signed cart)
+  declaredPacks: number | null; // on the supplier's waybill (null = no waybill)
+  scannedPacks: number; // read at the door with this product's GTIN
+  acceptedPacks: number; // scanned, on the waybill, enough shelf life
+  shortExpiryPacks: number;
+  notOnWaybillPacks: number;
+};
+
+export type ReceivingCheck = {
+  adviceId: string | null;
+  waybillNumber: string | null;
+  lines: ReceivingLine[];
+  unexpected: Array<{ gtin: string; code: string }>;
+  duplicates: number;
+  unreadable: number;
+  problems: string[];
+  notes: string[];
+};
+
+/**
+ * Compare what was ordered (cart), what the supplier declared (signed waybill) and what was scanned.
+ * The GTIN says which product and pack size; the serial makes each pack countable only once.
+ */
+export function checkReceiving(
+  order: PolicyOrder,
+  products: Record<string, Product>,
+  advice: DespatchAdvice | null,
+  scans: string[],
+  now = new Date(),
+): ReceivingCheck {
+  const lines = order.cart.body.lines;
+  const skuByGtin = new Map(lines.map((l) => [products[l.sku]?.gtin ?? "", l.sku]));
+  const onWaybill = new Set((advice?.body.packs ?? []).map((p) => `${p.gtin}|${p.serial}`));
+  const seen = new Set<string>();
+  const out: ReceivingCheck = {
+    adviceId: advice?.body.id ?? null,
+    waybillNumber: advice?.body.waybillNumber ?? null,
+    lines: lines.map((l) => ({
+      sku: l.sku,
+      expectedPacks: l.quantityPacks,
+      declaredPacks: advice ? advice.body.packs.filter((p) => p.sku === l.sku).length : null,
+      scannedPacks: 0,
+      acceptedPacks: 0,
+      shortExpiryPacks: 0,
+      notOnWaybillPacks: 0,
+    })),
+    unexpected: [],
+    duplicates: 0,
+    unreadable: 0,
+    problems: [],
+    notes: [],
+  };
+
+  for (const code of scans) {
+    const d = parseGs1(code);
+    if (!d) {
+      out.unreadable++;
+      continue;
+    }
+    const key = `${d.gtin}|${d.serial ?? code}`;
+    if (seen.has(key)) {
+      out.duplicates++;
+      continue;
+    }
+    seen.add(key);
+    const sku = skuByGtin.get(d.gtin);
+    if (!sku) {
+      out.unexpected.push({ gtin: d.gtin, code });
+      continue;
+    }
+    const line = out.lines.find((l) => l.sku === sku)!;
+    line.scannedPacks++;
+    if (advice && !onWaybill.has(key)) {
+      line.notOnWaybillPacks++;
+      continue;
+    }
+    const expiry = d.expiry ?? advice?.body.packs.find((p) => `${p.gtin}|${p.serial}` === key)?.expiry ?? null;
+    if (expiry && (Date.parse(expiry) - now.getTime()) / 86_400_000 < MIN_SHELF_LIFE_DAYS) {
+      line.shortExpiryPacks++;
+      continue;
+    }
+    line.acceptedPacks++;
+  }
+
+  for (const l of out.lines) {
+    if (l.declaredPacks !== null && l.declaredPacks < l.expectedPacks)
+      out.problems.push(`${l.sku}: waybill declares ${l.declaredPacks} of ${l.expectedPacks} ordered packs`);
+    const missing = l.expectedPacks - Math.min(l.scannedPacks, l.expectedPacks);
+    if (missing > 0) out.problems.push(`${l.sku}: ${missing} of ${l.expectedPacks} packs not received`);
+    if (l.shortExpiryPacks) out.problems.push(`${l.sku}: ${l.shortExpiryPacks} pack(s) expire in < ${MIN_SHELF_LIFE_DAYS} days`);
+    if (l.notOnWaybillPacks) out.problems.push(`${l.sku}: ${l.notOnWaybillPacks} pack(s) not on the supplier's signed waybill`);
+    if (l.scannedPacks > l.expectedPacks) out.notes.push(`${l.sku}: ${l.scannedPacks - l.expectedPacks} extra pack(s) received — not paid, return to supplier`);
+  }
+  if (out.unexpected.length) out.problems.push(`${out.unexpected.length} pack(s) of a product that was not ordered — not paid, return to supplier`);
+  if (out.duplicates) out.notes.push(`${out.duplicates} duplicate scan(s) ignored`);
+  if (out.unreadable) out.notes.push(`${out.unreadable} code(s) could not be read`);
+  if (!advice) out.notes.push("No supplier waybill — matched by GTIN only");
+  return out;
+}
+
 export type Settlement = {
   hold: boolean;
   releaseTetri: number;
@@ -139,6 +243,7 @@ export function computeSettlement(
   coldChain: ColdChainCheck | null,
   vision: VisionResult | null,
   now = new Date(),
+  receiving: ReceivingCheck | null = null,
 ): Settlement {
   const reasons: string[] = [];
   const lines = order.cart.body.lines;
@@ -159,7 +264,8 @@ export function computeSettlement(
 
   // Cold-chain breach backed by signed sensor data is sufficient evidence on its own.
   const breached = (sku: string) => !!coldChain && !!products[sku]?.coldChain && coldChain.zone === "reject";
-  const needsPhoto = lines.some((l) => !breached(l.sku));
+  // With scanned packs the count/product/expiry is known; a photo then only documents damage.
+  const needsPhoto = !receiving && lines.some((l) => !breached(l.sku));
   if (needsPhoto && !vision) {
     return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: ["No usable delivery photo check — escrow held for human review"] };
   }
@@ -167,6 +273,24 @@ export function computeSettlement(
   for (const line of lines) {
     if (breached(line.sku)) {
       refund(line.sku, line.lineTotalTetri, `${line.sku}: cold-chain breach — ${coldChain!.problems.join("; ")} — product unusable, full refund`);
+      continue;
+    }
+    if (receiving) {
+      const r = receiving.lines.find((l) => l.sku === line.sku)!;
+      const notAccepted = line.quantityPacks - Math.min(r.acceptedPacks, line.quantityPacks);
+      const damaged = vision?.lines.find((l) => l.sku === line.sku)?.packagingDamaged;
+      if (damaged) {
+        refund(line.sku, line.lineTotalTetri, `${line.sku}: damaged packaging on the delivery photo — sterility not guaranteed`);
+      } else if (notAccepted > 0) {
+        const why = [
+          r.expectedPacks - Math.min(r.scannedPacks, r.expectedPacks) > 0 && `${r.expectedPacks - Math.min(r.scannedPacks, r.expectedPacks)} not received`,
+          r.shortExpiryPacks > 0 && `${r.shortExpiryPacks} short expiry`,
+          r.notOnWaybillPacks > 0 && `${r.notOnWaybillPacks} not on waybill`,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        refund(line.sku, notAccepted * line.unitPriceTetri, `${line.sku}: ${notAccepted} of ${line.quantityPacks} packs not accepted (${why})`);
+      }
       continue;
     }
     if (!vision) continue;
@@ -197,7 +321,14 @@ export function computeSettlement(
   }
 
   const refundTetri = Math.min(order.amountTetri, Object.values(refundBySku).reduce((a, b) => a + b, 0));
-  if (!reasons.length) reasons.push("Delivery verified: products, quantity, packaging, expiry" + (coldChain ? " and cold chain" : "") + " OK");
+  if (!reasons.length)
+    reasons.push(
+      "Delivery verified: products, quantity, " + (receiving ? "lot/expiry (scanned)" : "packaging, expiry") + (coldChain ? " and cold chain" : "") + " OK",
+    );
   if (coldChain?.notes.length) reasons.push(...coldChain.notes);
+  if (receiving) {
+    reasons.push(...receiving.notes);
+    if (receiving.unexpected.length) reasons.push(`${receiving.unexpected.length} pack(s) of a product that was not ordered — not paid, return to supplier`);
+  }
   return { hold: false, releaseTetri: order.amountTetri - refundTetri, refundTetri, reasons };
 }

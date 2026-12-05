@@ -36,7 +36,8 @@ export function PaymentTrack({ order, size = "sm" }: { order: Order; size?: "sm"
 
   const locked = s !== "awaiting_approval" && s !== "approved" && s !== "awaiting_payment" ? !!order.explorer.lock || ["escrow_locked", "delivered", "released", "disputed", "refunded"].includes(s) : false;
   const delivered = ["delivered", "released", "disputed", "refunded"].includes(s);
-  const final = s === "released" ? "good" : s === "refunded" ? "bad" : s === "disputed" ? "warn" : null;
+  const partial = s === "refunded" && order.releasedTetri > 0;
+  const final = s === "released" ? "good" : partial ? "warn" : s === "refunded" ? "bad" : s === "disputed" ? "warn" : null;
 
   const steps: Array<{ label: string; state: "done" | "now" | "todo" | "good" | "bad" | "warn" }> = [
     { label: "შეკვეთა", state: "done" },
@@ -46,7 +47,7 @@ export function PaymentTrack({ order, size = "sm" }: { order: Order; size?: "sm"
     },
     { label: "მიწოდება", state: delivered ? "done" : locked ? "now" : "todo" },
     {
-      label: final === "good" ? "გადახდილია" : final === "bad" ? "დაბრუნდა" : final === "warn" ? "განხილვაზე" : "ანგარიშსწორება",
+      label: final === "good" ? "გადახდილია" : final === "bad" ? "დაბრუნდა" : partial ? "ნაწილობრივ" : final === "warn" ? "განხილვაზე" : "ანგარიშსწორება",
       state: final ?? "todo",
     },
   ];

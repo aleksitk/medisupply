@@ -14,6 +14,8 @@ export type DeliveryInput = {
   /** path to a photo file, or an already-encoded image */
   photoPath?: string;
   photo?: { base64: string; mimeType: string };
+  /** GS1 codes scanned off the arriving packs */
+  scans?: string[];
 };
 
 const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
@@ -39,7 +41,7 @@ export async function deliver(input: DeliveryInput) {
   const res = await fetch(`${POLICY_URL}/orders/${input.orderId}/delivery`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ sensorLog, photo }),
+    body: JSON.stringify({ sensorLog, photo, scans: input.scans ?? null }),
   });
   const body = await res.json();
   if (!res.ok) throw new Error((body as { error?: string }).error ?? `policy returned ${res.status}`);

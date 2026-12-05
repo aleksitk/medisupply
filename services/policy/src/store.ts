@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { CartMandate, OrderStatus, PaymentRail } from "@medisupply/shared";
+import type { CartMandate, DespatchAdvice, OrderStatus, PaymentRail } from "@medisupply/shared";
 import type { Evaluation } from "./rules.ts";
 import { runtimeFile } from "./paths.ts";
 
@@ -19,6 +19,8 @@ export type PolicyOrder = {
   txs: { lock: string | null; settle: string | null };
   /** Which rail holds the money. Older orders have none → Solana. */
   rail?: PaymentRail;
+  /** Supplier-signed despatch advice (waybill + lot/expiry per pack), received before delivery */
+  asn?: DespatchAdvice | null;
   /** TBC E-Commerce pre-authorization (rail = tbc_sandbox) */
   tbc?: { payId: string; approvalUrl: string | null; status: string; mode: "sandbox" | "mock" } | null;
   approvedBy: string | null;
