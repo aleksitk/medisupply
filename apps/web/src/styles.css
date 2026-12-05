@@ -356,3 +356,10 @@ a.btn.primary { color: #fff; }
 .rail-hint { flex-basis: 100%; font-size: 0.82rem; }
 .payout-route { margin: 0; font-size: 0.9rem; }
 .payout-route .label { display: block; }
+.section-title { margin: 12px 0 0; color: var(--navy); }
+.approval.review { border-top-color: var(--warn); }
+.approval .actions { display: flex; gap: 8px; justify-content: flex-end; }
+.note-field { display: grid; gap: 4px; }
+.note-field input { font: inherit; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.temp-chart .hard { stroke: var(--bad); stroke-dasharray: 4 4; stroke-width: 1; }
+.temp-chart .hard-label { fill: var(--bad); }

@@ -25,7 +25,7 @@ import {
   loadRegistry,
 } from "./context.ts";
 import { KEYS_DIR, loadDevnetConfig } from "@medisupply/solana";
-import { checkColdChain, computeSettlement, type ColdChainCheck } from "./verify.ts";
+import { checkColdChain, computeSettlement, strictestRange, type ColdChainCheck } from "./verify.ts";
 import { checkDeliveryPhoto, type VisionResult } from "./vision.ts";
 import { sha256 } from "./audit.ts";
 import { runtimeFile } from "./paths.ts";
@@ -358,14 +358,29 @@ async function settleOrderTbc(order: PolicyOrder, releaseTetri: number, refundTe
 app.post(
   "/orders/:id/settle",
   asyncRoute(async (req, res) => {
-    const { releaseTetri, refundTetri, reason } = z
-      .object({ releaseTetri: z.number().int().nonnegative(), refundTetri: z.number().int().nonnegative(), reason: z.string() })
+    const { releaseTetri, refundTetri, reason, approver } = z
+      .object({
+        releaseTetri: z.number().int().nonnegative(),
+        refundTetri: z.number().int().nonnegative(),
+        reason: z.string().min(3).max(500),
+        approver: z.string().default("clinic-admin"),
+      })
       .parse(req.body);
     const order = store.get(req.params.id!);
     if (!order || (!order.escrowAccount && !order.tbc) || !["escrow_locked", "delivered", "disputed"].includes(order.status)) {
       return res.status(409).json({ error: "Order has no open escrow" });
     }
-    res.json(view(await settleOrder(order, releaseTetri, refundTetri, `manual: ${reason}`)));
+    if (releaseTetri + refundTetri !== order.amountTetri) {
+      return res.status(400).json({ error: `Release + refund must equal the order amount (${order.amountTetri / 100} GEL)` });
+    }
+    audit.append({
+      actor: "guardian",
+      action: "human_settlement",
+      orderId: order.id,
+      decision: refundTetri > 0 ? "block" : "allow",
+      reason: `${approver}: ${reason}`,
+    });
+    res.json(view(await settleOrder(order, releaseTetri, refundTetri, `manual (${approver}): ${reason}`)));
   }),
 );
 
@@ -404,18 +419,21 @@ app.post(
 
     // 1. cold chain
     let coldChain: ColdChainCheck | null = null;
-    const coldLine = order.cart.body.lines.map((l) => products[l.sku]).find((p) => p?.coldChain);
-    if (order.cart.body.requiresColdChain && coldLine?.coldChain) {
+    const coldRanges = order.cart.body.lines.map((l) => products[l.sku]?.coldChain).filter((r): r is NonNullable<typeof r> => !!r);
+    if (order.cart.body.requiresColdChain && coldRanges.length) {
       const sensor = fs.existsSync(SENSOR_PUB_FILE)
         ? (JSON.parse(fs.readFileSync(SENSOR_PUB_FILE, "utf8")) as { sensorId: string; publicKey: string })
         : { sensorId: "unregistered", publicKey: "" };
-      coldChain = checkColdChain(sensorLog, coldLine.coldChain, sensor, order.id);
+      coldChain = checkColdChain(sensorLog, strictestRange(coldRanges), sensor, order.id);
       audit.append({
         actor: "sensor",
         action: "cold_chain_checked",
         orderId: order.id,
-        decision: coldChain.problems.length ? "block" : "allow",
-        reason: coldChain.problems.join(" | ") || `OK: ${coldChain.readings} signed readings, max ${coldChain.maxTemperatureC}°C`,
+        decision: coldChain.zone === "ok" ? "allow" : coldChain.zone === "review" ? "escalate" : "block",
+        reason:
+          `[${coldChain.zone}] ` +
+          (coldChain.problems.join(" | ") ||
+            [`${coldChain.readings} signed readings, max ${coldChain.maxTemperatureC}°C`, ...coldChain.notes].join(" | ")),
         input: sensorLog,
       });
     }

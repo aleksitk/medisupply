@@ -6,7 +6,9 @@ import { TempChart } from "./TempChart.tsx";
 
 const PROFILES = [
   { id: "normal", label: "ნორმალური", hint: "მთელი გზა 2–8°C" },
-  { id: "breach", label: "ტემპერატურა დაირღვა", hint: "დაახლ. 40 წუთი 10–11°C-ზე" },
+  { id: "spike", label: "მოკლე გათბობა", hint: "10 წუთი ~9.5°C (კარის გაღება) → დასაშვებია" },
+  { id: "breach", label: "საშუალო დარღვევა", hint: "40 წუთი 10–11°C → ექიმი წყვეტს" },
+  { id: "severe", label: "მძიმე დარღვევა", hint: "გაგრილება გაფუჭდა, 14°C-მდე → თანხა ბრუნდება" },
   { id: "forged", label: "ყალბი ჩანაწერი", hint: "ხელმოწერილია უცნობი მოწყობილობით" },
 ] as const;
 
@@ -121,7 +123,9 @@ export function CourierSim() {
             <div className={`verdict ${result.settlement.hold ? "warn" : result.settlement.releaseTetri === 0 ? "bad" : result.settlement.refundTetri > 0 ? "warn" : "good"}`}>
               <h2>
                 {result.settlement.hold
-                  ? "თანხა შეჩერებულია, საჭიროა ადამიანის განხილვა"
+                  ? result.coldChain?.zone === "review"
+                    ? "თანხა შეჩერებულია: ექიმმა ან ფარმაცევტმა უნდა გადაწყვიტოს"
+                    : "თანხა შეჩერებულია, საჭიროა ადამიანის განხილვა"
                   : result.settlement.refundTetri > 0 && result.settlement.releaseTetri === 0
                     ? `${gel(result.settlement.refundTetri)} დაუბრუნდა კლინიკას`
                     : result.settlement.refundTetri > 0
@@ -146,7 +150,8 @@ export function CourierSim() {
                 {evidence?.sensorLog && <TempChart readings={evidence.sensorLog.readings} range={result.coldChain.range} />}
                 <p className="muted">
                   {result.coldChain.readings} ჩანაწერი, ხელმოწერები {result.coldChain.signaturesValid ? "ნამდვილია" : "არ არის ნამდვილი"}.
-                  დასაშვებს გარეთ: {result.coldChain.breachMinutes} წუთი. მაქსიმუმი: {result.coldChain.maxTemperatureC ?? "—"}°C.
+                  დასაშვებს გარეთ: {result.coldChain.breachMinutes} წუთი (OK ≤ {result.coldChain.range.okMinutes}, განხილვა ≤ {result.coldChain.range.reviewMinutes}).
+                  მაქსიმუმი: {result.coldChain.maxTemperatureC ?? "—"}°C (ზღვარი {result.coldChain.range.hardMaxC}°C).
                 </p>
               </div>
             )}

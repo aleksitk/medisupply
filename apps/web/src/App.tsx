@@ -18,7 +18,7 @@ const NAV: Array<{ id: Page; label: string; icon: keyof typeof Icons }> = [
 
 const TITLES: Record<Page, { title: string; lead: string }> = {
   chat: { title: "მარაგის შევსება", lead: "დაწერე, რა გჭირდება. დანარჩენს აგენტი გააკეთებს." },
-  approvals: { title: "დასადასტურებელი", lead: "ლიმიტზე დიდი ან უჩვეულო შეკვეთები." },
+  approvals: { title: "დასადასტურებელი", lead: "ლიმიტზე დიდი ან უჩვეულო შეკვეთები, და მიწოდებები, რომლებზეც ადამიანმა უნდა გადაწყვიტოს." },
   orders: { title: "შეკვეთები", lead: "მომწოდებელი თანხას შემოწმებული მიწოდების შემდეგ იღებს." },
   delivery: { title: "მიწოდების მიღება", lead: "დაადასტურე მიღება. სისტემა თვითონ გადაწყვეტს, გადაიხადოს თუ დააბრუნოს." },
   audit: { title: "აუდიტი", lead: "ყველა გადაწყვეტილება, შეუცვლელად ჩაწერილი." },
@@ -32,7 +32,7 @@ export function App() {
   const [budget] = usePoll<Budget>(loadBudget, 8000);
   const [orders] = usePoll<Order[]>(loadOrders, 5000);
   const counts: Partial<Record<Page, number>> = {
-    approvals: orders?.filter((o) => o.status === "awaiting_approval").length ?? 0,
+    approvals: orders?.filter((o) => o.status === "awaiting_approval" || o.status === "disputed").length ?? 0,
     orders: orders?.filter((o) => o.status === "awaiting_payment").length ?? 0,
     delivery: orders?.filter((o) => o.status === "escrow_locked").length ?? 0,
   };

@@ -40,7 +40,11 @@ function log(temps: number[], key = sensor): SensorLog {
 }
 
 const okTemps = Array.from({ length: 25 }, (_, i) => 4 + (i % 3));
-const breachTemps = okTemps.map((t, i) => (i >= 10 && i < 18 ? 10.5 : t));
+const breachTemps = okTemps.map((t, i) => (i >= 10 && i < 18 ? 10.5 : t)); // 40 min at 10.5 °C → review
+const spikeTemps = okTemps.map((t, i) => (i >= 10 && i < 12 ? 9.5 : t)); // 10 min → ok
+const longTemps = okTemps.map((t, i) => (i >= 5 && i < 20 ? 10.5 : t)); // 75 min → reject
+const hotTemps = okTemps.map((t, i) => (i === 12 ? 13 : t)); // one reading above 12 °C → reject
+const frozenTemps = okTemps.map((t, i) => (i === 12 ? -1 : t)); // freezing → reject
 const vis = (lines: VisionResult["lines"]): VisionResult => ({ lines, overallNotes: "" });
 const good = (sku: string, n: number) => ({ sku, countedPacks: n, productMatches: true, packagingDamaged: false, expiryDate: "2028-06-30", notes: "" });
 
@@ -49,11 +53,16 @@ const now = new Date("2026-12-06T10:00:00Z");
 
 const cases: Array<[string, () => ReturnType<typeof computeSettlement>, (s: ReturnType<typeof computeSettlement>) => boolean]> = [
   ["All OK → full release", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => !s.hold && s.refundTetri === 0 && s.releaseTetri === o.amountTetri],
-  ["Cold-chain breach 40 min → reagent refunded, gloves paid", () => computeSettlement(o, products, checkColdChain(log(breachTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 96000 && s.releaseTetri === 19600],
+  ["Moderate excursion 40 min (15–60) → held for clinical review", () => computeSettlement(o, products, checkColdChain(log(breachTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.hold],
+  ["Short spike 10 min → tolerated, full release with a note", () => computeSettlement(o, products, checkColdChain(log(spikeTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => !s.hold && s.refundTetri === 0 && s.reasons.some((r) => r.startsWith("Short excursion"))],
+  ["Long excursion 75 min → reagent refunded, gloves paid", () => computeSettlement(o, products, checkColdChain(log(longTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 96000 && s.releaseTetri === 19600],
+  ["One reading at 13 °C (> 12 °C hard limit) → reagent refunded", () => computeSettlement(o, products, checkColdChain(log(hotTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 96000],
+  ["Freezing −1 °C → reagent refunded", () => computeSettlement(o, products, checkColdChain(log(frozenTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 96000],
+  ["Product with its own budget (okMinutes 60) → 40 min tolerated", () => computeSettlement(o, products, checkColdChain(log(breachTemps), { ...RANGE, okMinutes: 60, reviewMinutes: 120 }, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => !s.hold && s.refundTetri === 0],
   ["Forged sensor log → escrow held", () => computeSettlement(o, products, checkColdChain(log(okTemps, forger), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.hold],
   ["No sensor log at all → held", () => computeSettlement(o, products, checkColdChain(null, RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), good("B-RGT-GLU", 3)]), now), (s) => s.hold],
-  ["Breach on a reagent-only order, no photo → full refund (sensor evidence suffices)", () => computeSettlement(order([["B-RGT-GLU", 3]]), products, checkColdChain(log(breachTemps), RANGE, sensorReg, "ord-test"), null, now), (s) => !s.hold && s.refundTetri === 96000 && s.releaseTetri === 0],
-  ["Breach on mixed order, no photo → held (gloves unverified)", () => computeSettlement(o, products, checkColdChain(log(breachTemps), RANGE, sensorReg, "ord-test"), null, now), (s) => s.hold],
+  ["Long excursion on a reagent-only order, no photo → full refund (sensor evidence suffices)", () => computeSettlement(order([["B-RGT-GLU", 3]]), products, checkColdChain(log(longTemps), RANGE, sensorReg, "ord-test"), null, now), (s) => !s.hold && s.refundTetri === 96000 && s.releaseTetri === 0],
+  ["Long excursion on mixed order, no photo → held (gloves unverified)", () => computeSettlement(o, products, checkColdChain(log(longTemps), RANGE, sensorReg, "ord-test"), null, now), (s) => s.hold],
   ["No photo → held", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), null, now), (s) => s.hold],
   ["1 of 2 glove boxes missing → partial refund 98 ₾", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 1), good("B-RGT-GLU", 3)]), now), (s) => s.refundTetri === 9800],
   ["Expiring reagent (3 months) → reagent refunded", () => computeSettlement(o, products, checkColdChain(log(okTemps), RANGE, sensorReg, "ord-test"), vis([good("B-GLV-STR-75", 2), { ...good("B-RGT-GLU", 3), expiryDate: "2027-03-01" }]), now), (s) => s.refundTetri === 96000],

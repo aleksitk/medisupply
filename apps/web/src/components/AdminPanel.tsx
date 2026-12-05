@@ -65,7 +65,80 @@ export function Approvals() {
           {o.report && <OrderReport report={o.report} />}
         </section>
       ))}
+      <DeliveryReviews orders={orders?.filter((o) => o.status === "disputed") ?? []} onDone={reload} />
     </div>
+  );
+}
+
+/** Deliveries the rules could not decide (moderate excursion, missing/forged evidence): a person decides. */
+function DeliveryReviews({ orders, onDone }: { orders: Order[]; onDone: () => void }) {
+  if (!orders.length) return null;
+  return (
+    <>
+      <h2 className="section-title">განსახილველი მიწოდებები</h2>
+      {orders.map((o) => (
+        <DeliveryReview key={o.id} order={o} onDone={onDone} />
+      ))}
+    </>
+  );
+}
+
+function DeliveryReview({ order: o, onDone }: { order: Order; onDone: () => void }) {
+  const loadEvidence = useCallback(() => api.evidence(o.id).catch(() => null), [o.id]);
+  const [evidence] = usePoll<Evidence | null>(loadEvidence, 10000);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+
+  async function decide(pay: boolean) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const reason = note.trim() || (pay ? "Product judged usable after review" : "Product judged unusable after review");
+      await api.settle(o.id, pay ? o.amountTetri : 0, pay ? 0 : o.amountTetri, reason);
+      onDone();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="approval review">
+      <header>
+        <div>
+          <h2>
+            {supplier(o)}, {gel(o.amountTetri)}
+          </h2>
+          <span className="muted">შეკვეთა {o.id}. თანხა ჯერ ისევ დაცულია, არავის გადასცემია.</span>
+        </div>
+      </header>
+      {evidence && (
+        <div className="why">
+          <p className="label">რატომ ვერ გადაწყვიტა სისტემამ</p>
+          <ul>
+            {evidence.settlement.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          {evidence.sensorLog && evidence.coldChain && <TempChart readings={evidence.sensorLog.readings} range={evidence.coldChain.range} />}
+        </div>
+      )}
+      <label className="note-field">
+        <span className="label">გადაწყვეტილების მიზეზი (ჩაიწერება აუდიტში)</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="მაგ.: მწარმოებლის მონაცემით 40 წთ 11°C-ზე დასაშვებია" />
+      </label>
+      {err && <p className="notice bad">{err}</p>}
+      <div className="actions">
+        <button className="btn secondary" disabled={busy} onClick={() => decide(false)}>
+          დაბრუნება კლინიკას
+        </button>
+        <button className="btn primary" disabled={busy} onClick={() => decide(true)}>
+          გადახდა მომწოდებელს
+        </button>
+      </div>
+    </section>
   );
 }
 

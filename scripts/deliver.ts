@@ -1,6 +1,6 @@
 /**
  * Simulate a delivery for an order (mock courier + cold-chain sensor + nurse photo).
- *   npm run deliver -- <orderId> [--sensor normal|breach|forged] [--photo path/to/photo.jpg]
+ *   npm run deliver -- <orderId> [--sensor normal|spike|breach|severe|forged] [--photo path/to/photo.jpg]
  * Policy service must be running.
  */
 import "dotenv/config";
@@ -14,7 +14,7 @@ const opt = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 if (!orderId) {
-  console.error("Usage: npm run deliver -- <orderId> [--sensor normal|breach|forged] [--photo path]");
+  console.error("Usage: npm run deliver -- <orderId> [--sensor normal|spike|breach|severe|forged] [--photo path]");
   process.exit(1);
 }
 

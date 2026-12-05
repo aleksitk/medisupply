@@ -18,7 +18,7 @@ app.post("/deliveries", async (req, res) => {
     const input = z
       .object({
         orderId: z.string(),
-        sensorProfile: z.enum(["normal", "breach", "forged"]).default("normal"),
+        sensorProfile: z.enum(["normal", "spike", "breach", "severe", "forged"]).default("normal"),
         photo: z.object({ base64: z.string(), mimeType: z.string() }).nullable().optional(),
       })
       .parse(req.body);

@@ -30,6 +30,16 @@ export type ForbiddenCategory = z.infer<typeof ForbiddenCategory>;
 export const ColdChainRange = z.object({
   minC: z.number(),
   maxC: z.number(),
+  /**
+   * Excursion budget from the manufacturer's stability data (optional — defaults in policy/verify.ts):
+   *  okMinutes:     time outside minC–maxC that is still fine (door opening)
+   *  reviewMinutes: up to this, a pharmacist/doctor decides; above it the product is refused
+   *  hardMinC/hardMaxC: any single reading beyond these → refused (freezing / overheating)
+   */
+  okMinutes: z.number().optional(),
+  reviewMinutes: z.number().optional(),
+  hardMinC: z.number().optional(),
+  hardMaxC: z.number().optional(),
 });
 export type ColdChainRange = z.infer<typeof ColdChainRange>;
 

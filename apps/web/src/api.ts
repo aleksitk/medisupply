@@ -75,6 +75,8 @@ export const api = {
   orders: () => request<Order[]>("/api/policy/orders"),
   order: (id: string) => request<Order & { audit: AuditEntry[] }>(`/api/policy/orders/${id}`),
   evidence: (id: string) => request<Evidence>(`/api/policy/orders/${id}/evidence`),
+  settle: (id: string, releaseTetri: number, refundTetri: number, reason: string) =>
+    post<Order>(`/api/policy/orders/${id}/settle`, { releaseTetri, refundTetri, reason, approver: "clinic-admin" }),
   decide: (id: string, approve: boolean) => post<Order>(`/api/policy/approvals/${id}`, { approve, approver: "clinic-admin" }),
   audit: () => request<AuditEntry[]>("/api/policy/audit"),
   verifyAudit: () => request<{ valid: boolean; brokenAt: number | null }>("/api/policy/audit/verify"),
@@ -99,8 +101,11 @@ export type ColdChain = {
   signaturesValid: boolean;
   breachMinutes: number;
   maxTemperatureC: number | null;
-  range: { minC: number; maxC: number };
+  minTemperatureC: number | null;
+  range: { minC: number; maxC: number; okMinutes: number; reviewMinutes: number; hardMinC: number; hardMaxC: number };
+  zone: "ok" | "review" | "reject" | "invalid";
   problems: string[];
+  notes: string[];
 };
 export type Settlement = { hold: boolean; releaseTetri: number; refundTetri: number; reasons: string[] };
 export type DeliveryResult = Order & { settlement: Settlement; coldChain: ColdChain | null; vision: unknown };
