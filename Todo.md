@@ -35,13 +35,16 @@ data/                consumption, catalogs, rules
 
 ## 2. Solana (დღე 1, 14:45–17:00)
 
-- [ ] [D] devnet საფულეები: clinic (guardian), policy, supplier A/B/C
-- [ ] [D] `tGEL` SPL mint (6 decimals) + clinic-ის შევსება
-- [ ] [D] `lock(orderId, amount)` → escrow token account + Memo (order hash)
-- [ ] [D] `release(orderId)` → მომწოდებელს + Memo (audit hash)
-- [ ] [D] `refund(orderId, amount)` → clinic-ს (სრული/ნაწილობრივი) + Memo
-- [ ] [D] Explorer-ის ბმულების გენერაცია ყველა tx-ზე
-- [ ] ✅ **17:00 საკონტროლო:** lock→release და lock→refund მუშაობს სკრიპტით
+> ✅ დასრულდა 14:36. Mint `EPrYLJsq2feRE9QawiBHVXupBBWU6CFd88fuwkAZMvHx` · budget delegate tx `2GjrAnsj…` · lock/release `pW2fiJsf…` / `3X6K7y5u…` · lock/partial refund `driAMRE7…` / `3dW4tYXY…`
+
+- [x] [D] devnet საფულეები: clinic (guardian), policy, supplier A/B/C
+- [x] [D] `tGEL` SPL mint (6 decimals) + clinic-ის შევსება
+- [x] [D] `lock(orderId, amount)` → escrow token account + Memo (order hash)
+- [x] [D] `release(orderId)` → მომწოდებელს + Memo (audit hash)
+- [x] [D] `refund(orderId, amount)` → clinic-ს (სრული/ნაწილობრივი) + Memo
+- [x] [D] Explorer-ის ბმულების გენერაცია ყველა tx-ზე
+- [x] ✅ **17:00 საკონტროლო:** lock→release და lock→refund მუშაობს სკრიპტით
+- [ ] [D] შენიშვნა: refund-ი თანხას კლინიკას უბრუნებს, მაგრამ delegate-ის ლიმიტს არა → ყოველთვიური ხელახალი approve = guardian-ის მანდატის განახლება (README-ში)
 - [ ] (stretch, მხოლოდ დღე 2 13:00-მდე თუ ყველაფერი მზადაა) Anchor escrow პროგრამა
 
 ## 3. მონაცემები (დღე 1) [M]
