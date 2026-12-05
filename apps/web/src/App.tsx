@@ -4,32 +4,29 @@ import { usePoll } from "./usePoll.ts";
 import { NurseChat } from "./components/NurseChat.tsx";
 import { Approvals, Orders, AuditLog } from "./components/AdminPanel.tsx";
 import { CourierSim } from "./components/CourierSim.tsx";
+import { Icons } from "./components/icons.tsx";
 
 type Page = "chat" | "approvals" | "orders" | "delivery" | "audit";
 
-const NAV: Array<{ group: string; items: Array<{ id: Page; label: string }> }> = [
-  { group: "მედდა", items: [{ id: "chat", label: "მარაგის შევსება" }] },
-  {
-    group: "ადმინისტრატორი",
-    items: [
-      { id: "approvals", label: "დასადასტურებელი" },
-      { id: "orders", label: "შეკვეთები და გადახდები" },
-      { id: "audit", label: "აუდიტის ჟურნალი" },
-    ],
-  },
-  { group: "მიღება", items: [{ id: "delivery", label: "მიწოდების მიღება" }] },
+const NAV: Array<{ id: Page; label: string; icon: keyof typeof Icons }> = [
+  { id: "chat", label: "მარაგის შევსება", icon: "chat" },
+  { id: "approvals", label: "დასადასტურებელი", icon: "approve" },
+  { id: "orders", label: "შეკვეთები", icon: "orders" },
+  { id: "delivery", label: "მიწოდების მიღება", icon: "delivery" },
+  { id: "audit", label: "აუდიტი", icon: "audit" },
 ];
 
 const TITLES: Record<Page, { title: string; lead: string }> = {
-  chat: { title: "მარაგის შევსება", lead: "უთხარი აგენტს, რა გჭირდება. ის დაითვლის რაოდენობას, შეადარებს მომწოდებლებს და შეუკვეთავს ბიუჯეტის ფარგლებში." },
-  approvals: { title: "დასადასტურებელი შეკვეთები", lead: "ეს შეკვეთები ავტომატური ლიმიტს აჭარბებს ან უჩვეულოა. დადასტურების შემდეგ თანხა დაცულ ანგარიშზე (escrow) იკეტება." },
-  orders: { title: "შეკვეთები და გადახდები", lead: "მომწოდებელი თანხას მხოლოდ შემოწმებული მიწოდების შემდეგ იღებს. სხვა შემთხვევაში თანხა კლინიკას უბრუნდება." },
-  delivery: { title: "მიწოდების მიღება", lead: "აირჩიე შეკვეთა, დაურთე მიღების ფოტო და ტრანსპორტის ტემპერატურის ჩანაწერი. სისტემა თვითონ გადაწყვეტს, გადაიხადოს თუ დააბრუნოს." },
-  audit: { title: "აუდიტის ჟურნალი", lead: "ყველა გადაწყვეტილება ჯაჭვურად არის ჩაწერილი. ერთი ჩანაწერის შეცვლაც კი შემოწმებისას გამოჩნდება." },
+  chat: { title: "მარაგის შევსება", lead: "დაწერე, რა გჭირდება. დანარჩენს აგენტი გააკეთებს." },
+  approvals: { title: "დასადასტურებელი", lead: "ლიმიტზე დიდი ან უჩვეულო შეკვეთები." },
+  orders: { title: "შეკვეთები", lead: "მომწოდებელი თანხას შემოწმებული მიწოდების შემდეგ იღებს." },
+  delivery: { title: "მიწოდების მიღება", lead: "დაადასტურე მიღება. სისტემა თვითონ გადაწყვეტს, გადაიხადოს თუ დააბრუნოს." },
+  audit: { title: "აუდიტი", lead: "ყველა გადაწყვეტილება, შეუცვლელად ჩაწერილი." },
 };
 
 export function App() {
   const [page, setPage] = useState<Page>("chat");
+  const [collapsed, setCollapsed] = useState(false);
   const loadBudget = useCallback(() => api.budget(), []);
   const loadOrders = useCallback(() => api.orders(), []);
   const [budget] = usePoll<Budget>(loadBudget, 8000);
@@ -41,43 +38,47 @@ export function App() {
   const t = TITLES[page];
 
   return (
-    <div className="shell">
+    <div className={collapsed ? "shell collapsed" : "shell"}>
       <aside className="sidebar">
         <div className="brand">
           <span className="mark" aria-hidden />
-          <div>
+          <div className="hide-collapsed">
             <strong>MediSupply</strong>
             <span>ქირურგიული განყოფილება</span>
           </div>
         </div>
         <nav>
-          {NAV.map((g) => (
-            <div key={g.group} className="nav-group">
-              <p>{g.group}</p>
-              {g.items.map((i) => (
-                <button key={i.id} className={page === i.id ? "nav-item current" : "nav-item"} onClick={() => setPage(i.id)}>
-                  {i.label}
-                  {!!counts[i.id] && <span className="count">{counts[i.id]}</span>}
-                </button>
-              ))}
-            </div>
-          ))}
+          {NAV.map((i) => {
+            const Icon = Icons[i.icon];
+            return (
+              <button
+                key={i.id}
+                className={page === i.id ? "nav-item current" : "nav-item"}
+                onClick={() => setPage(i.id)}
+                title={collapsed ? i.label : undefined}
+                aria-label={i.label}
+              >
+                <Icon />
+                <span className="hide-collapsed">{i.label}</span>
+                {!!counts[i.id] && <span className="count">{counts[i.id]}</span>}
+              </button>
+            );
+          })}
         </nav>
-        <div className="side-budget">
-          <p>დარჩენილი ბიუჯეტი</p>
-          <strong className="num">{budget ? `${budget.remainingBudgetGel.toLocaleString("ka-GE")} ₾` : "—"}</strong>
-          {budget && (
-            <>
-              <div className="bar">
-                <div style={{ width: `${Math.max(0, (budget.remainingBudgetGel / budget.monthlyBudgetGel) * 100)}%` }} />
-              </div>
-              <span>
-                თვის ლიმიტი {budget.monthlyBudgetGel.toLocaleString("ka-GE")} ₾
-              </span>
-            </>
-          )}
-          <span className="network">Solana Devnet, სატესტო თანხა</span>
-        </div>
+        {budget && (
+          <div className="side-budget hide-collapsed">
+            <p>დარჩენილი ბიუჯეტი</p>
+            <strong className="num">{budget.remainingBudgetGel.toLocaleString("ka-GE")} ₾</strong>
+            <div className="bar">
+              <div style={{ width: `${Math.max(0, (budget.remainingBudgetGel / budget.monthlyBudgetGel) * 100)}%` }} />
+            </div>
+            <span>{budget.monthlyBudgetGel.toLocaleString("ka-GE")} ₾-დან, Devnet</span>
+          </div>
+        )}
+        <button className="collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "მენიუს გაშლა" : "მენიუს ჩაკეცვა"}>
+          {collapsed ? <Icons.expand /> : <Icons.collapse />}
+          <span className="hide-collapsed">ჩაკეცვა</span>
+        </button>
       </aside>
 
       <main className="content">

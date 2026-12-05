@@ -3,7 +3,7 @@ import { api, gel, SUPPLIER_KA, type AuditEntry, type Budget, type Evidence, typ
 import { usePoll } from "../usePoll.ts";
 import { TempChart } from "./TempChart.tsx";
 import { OrderReport } from "./OrderReport.tsx";
-import { PaymentTrack, Status, Tag } from "./ui.tsx";
+import { PaymentTrack, Tag } from "./ui.tsx";
 
 const supplier = (o: Order) => SUPPLIER_KA[o.cart.body.supplierId] ?? o.cart.body.supplierId;
 
@@ -106,8 +106,7 @@ export function Orders({ budget }: { budget: Budget | null }) {
             <tr>
               <th>მომწოდებელი</th>
               <th className="r">თანხა</th>
-              <th>სტატუსი</th>
-              <th>თანხის გზა</th>
+              <th>სად არის თანხა</th>
             </tr>
           </thead>
           <tbody>
@@ -137,15 +136,12 @@ function OrderRow({ order: o, open, onToggle }: { order: Order; open: boolean; o
           {o.refundedTetri > 0 && <span className="sub refund">დაბრუნდა {gel(o.refundedTetri)}</span>}
         </td>
         <td>
-          <Status status={o.status} />
-        </td>
-        <td>
           <PaymentTrack order={o} />
         </td>
       </tr>
       {open && (
         <tr className="detail">
-          <td colSpan={4}>
+          <td colSpan={3}>
             <OrderDetail id={o.id} />
           </td>
         </tr>
@@ -159,60 +155,75 @@ function OrderDetail({ id }: { id: string }) {
   const loadEvidence = useCallback(() => api.evidence(id).catch(() => null), [id]);
   const [order] = usePoll(loadOrder, 5000);
   const [evidence] = usePoll<Evidence | null>(loadEvidence, 8000);
+  const [tab, setTab] = useState<"summary" | "delivery" | "history">("summary");
   if (!order) return <p className="muted">იტვირთება…</p>;
+
+  const tabs = [
+    { id: "summary" as const, label: "შეკვეთა" },
+    ...(evidence ? [{ id: "delivery" as const, label: "მიწოდების შემოწმება" }] : []),
+    { id: "history" as const, label: `ისტორია (${order.audit.length})` },
+  ];
+
   return (
-    <div className="detail-grid">
-      <div className="stack">
-        <PaymentTrack order={order} size="lg" />
-        <div className="links">
+    <div className="order-detail">
+      <div className="tabs" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "tab on" : "tab"} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+        <span className="links">
           {order.explorer.lock && (
             <a href={order.explorer.lock} target="_blank" rel="noreferrer">
-              თანხის დაცვის ტრანზაქცია
+              დაცვის ტრანზაქცია
             </a>
           )}
           {order.explorer.settle && (
             <a href={order.explorer.settle} target="_blank" rel="noreferrer">
-              ანგარიშსწორების ტრანზაქცია
+              ანგარიშსწორება
             </a>
           )}
+        </span>
+      </div>
+
+      {tab === "summary" && (
+        <div className="stack">
+          {order.report ? (
+            <OrderReport report={order.report} />
+          ) : (
+            <ul className="plain">
+              {order.cart.body.lines.map((l) => (
+                <li key={l.sku}>
+                  {l.sku}, {l.quantityPacks} შეფუთვა, {gel(l.lineTotalTetri)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {order.evaluation.reasons.length > 0 && (
+            <div>
+              <p className="label">firewall-ის შენიშვნები</p>
+              <ul className="plain">
+                {order.evaluation.reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-        {order.report ? (
-          <OrderReport report={order.report} />
-        ) : (
+      )}
+
+      {tab === "delivery" && evidence && (
+        <div className="stack">
+          {evidence.sensorLog && evidence.coldChain && <TempChart readings={evidence.sensorLog.readings} range={evidence.coldChain.range} />}
           <ul className="plain">
-            {order.cart.body.lines.map((l) => (
-              <li key={l.sku}>
-                {l.sku}, {l.quantityPacks} შეფუთვა, {gel(l.lineTotalTetri)}
-              </li>
+            {evidence.settlement.reasons.map((r) => (
+              <li key={r}>{r}</li>
             ))}
           </ul>
-        )}
-        {order.evaluation.reasons.length > 0 && (
-          <div>
-            <p className="label">firewall-ის შენიშვნები</p>
-            <ul className="plain">
-              {order.evaluation.reasons.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {evidence && (
-          <div>
-            <p className="label">მიწოდების შემოწმება</p>
-            {evidence.sensorLog && evidence.coldChain && <TempChart readings={evidence.sensorLog.readings} range={evidence.coldChain.range} />}
-            <ul className="plain">
-              {evidence.settlement.reasons.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-      <div>
-        <p className="label">ისტორია</p>
-        <AuditList entries={order.audit} compact />
-      </div>
+        </div>
+      )}
+
+      {tab === "history" && <AuditList entries={order.audit} compact />}
     </div>
   );
 }

@@ -296,3 +296,49 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .verdict.warn { background: var(--warn-soft); }
 .choice.on { border-color: var(--primary); background: var(--primary-soft); }
 legend { color: var(--navy); }
+
+/* ---------- simplification pass ---------- */
+.page-head { margin-bottom: 20px; }
+.page-head h1 { font-size: 1.5rem; }
+.page-head p { margin-top: 2px; }
+
+/* collapsible sidebar */
+.shell { transition: grid-template-columns 0.2s ease; }
+.shell.collapsed { grid-template-columns: 72px minmax(0, 1fr); }
+.sidebar nav { display: grid; gap: 2px; padding: 8px 12px; }
+.nav-item { justify-content: flex-start; gap: 12px; padding: 10px 12px; }
+.nav-item svg { flex: none; opacity: 0.85; }
+.nav-item .count { margin-left: auto; }
+.shell.collapsed .hide-collapsed { display: none; }
+.shell.collapsed .brand { padding: 0 21px 20px; }
+.shell.collapsed .nav-item { justify-content: center; position: relative; padding: 10px 0; }
+.shell.collapsed .nav-item .count { position: absolute; top: 2px; right: 4px; min-width: 18px; font-size: 0.7rem; padding: 0 4px; }
+.collapse-btn { display: flex; align-items: center; gap: 10px; background: none; border: none; color: #8fa3bf; padding: 10px 24px; margin-top: 8px; }
+.collapse-btn:hover { color: #fff; }
+.shell.collapsed .collapse-btn { justify-content: center; padding: 10px 0; }
+.side-budget { margin-top: auto; }
+.shell.collapsed .side-budget + .collapse-btn, .shell.collapsed .collapse-btn { margin-top: auto; }
+
+/* shelf: quieter rows, actions on hover/focus */
+.shelf ul { gap: 12px; }
+.take { opacity: 0; transition: opacity 0.15s; }
+.shelf li:hover .take, .shelf li:focus-within .take { opacity: 1; }
+@media (hover: none) { .take { opacity: 1; } }
+.link-btn { background: none; border: none; color: var(--primary); padding: 10px 0 0; font-weight: 500; }
+.link-btn:hover { text-decoration: underline; }
+
+/* compact payment track in tables: label only where the money is now */
+.track-sm .step-done .step-label, .track-sm .step-todo .step-label { visibility: hidden; }
+.track-sm { min-width: 260px; }
+
+/* report: lighter table */
+.report-table td { padding: 9px 8px 9px 0; }
+.calc { margin-top: 10px; }
+
+/* order detail tabs */
+.order-detail { display: grid; gap: 16px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); align-items: flex-end; }
+.tab { background: none; border: none; padding: 8px 12px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); }
+.tab.on { color: var(--navy); font-weight: 600; border-bottom-color: var(--primary); }
+.tabs .links { margin-left: auto; padding-bottom: 8px; font-size: 0.85rem; }

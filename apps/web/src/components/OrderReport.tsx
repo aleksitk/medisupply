@@ -59,7 +59,7 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
           <tr>
             <th>პროდუქტი</th>
             <th>რაოდენობა</th>
-            <th>ფასი</th>
+            <th>შეფუთვის ფასი</th>
             <th>ჯამი</th>
             <th>ვარგისია</th>
           </tr>
@@ -69,38 +69,22 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
             const u = UNIT_KA[l.unit] ?? l.unit;
             return (
               <tr key={l.sku}>
+                <td title={`${l.sku}, ${l.pack}`}>{l.nameKa}</td>
                 <td>
-                  {l.nameKa}
-                  <small>
-                    {l.sku}, {l.pack}, მიწოდება {l.deliveryDays} დღეში{l.coldChain ? ", 2–8°C" : ""}
-                  </small>
+                  {l.quantityPacks} შეფ. <span className="muted">({n(l.totalUnits, 0)} {u})</span>
                 </td>
-                <td>
-                  {l.quantityPacks} შეფ.
-                  <small>
-                    = {n(l.totalUnits, 0)} {u}
-                  </small>
-                </td>
-                <td>
-                  {n(l.packPriceGel)} ₾/შეფ.
-                  <small>
-                    {n(l.unitPriceGel)} ₾/{u}
-                  </small>
-                </td>
+                <td>{n(l.packPriceGel)} ₾</td>
                 <td>
                   <strong>{n(l.lineTotalGel)} ₾</strong>
                 </td>
-                <td className={l.shelfLifeMonths < 12 ? "warn-text" : ""}>
-                  {l.expiryDate}
-                  <small>~{l.shelfLifeMonths} თვე</small>
-                </td>
+                <td className={l.shelfLifeMonths < 12 ? "warn-text" : ""}>{l.expiryDate}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <details className="calc" open>
-        <summary>როგორ დაითვალა რაოდენობა</summary>
+      <details className="calc">
+        <summary>როგორ დაითვალა</summary>
         <ol>
           {report.lines.map((l) => {
             const c = l.calc;
@@ -110,6 +94,10 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
               <li key={l.sku}>
                 <b>{l.nameKa}</b>
                 <div className="formula">
+                  <small>
+                    {l.sku}, {l.pack}; {n(l.unitPriceGel)} ₾/{u}; მიწოდება {l.deliveryDays} დღეში; ვარგისია ~{l.shelfLifeMonths} თვე
+                    {l.coldChain ? "; 2–8°C" : ""}
+                  </small>
                   <span>
                     ნორმა: {n(c.perOperation, 3)} {u}/ოპერაცია{" "}
                     <small>

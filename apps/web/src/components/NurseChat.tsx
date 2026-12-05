@@ -222,19 +222,24 @@ function stepNote(s: ToolItem) {
 function Shelf() {
   const load = useCallback(() => api.shelf(), []);
   const [items, error, reload] = usePoll<ShelfItem[]>(load, 5000);
+  const [showAll, setShowAll] = useState(false);
 
   async function take(itemKey: string, qty: number) {
     await api.take(itemKey, qty);
     reload();
   }
 
+  const sorted = [...(items ?? [])].sort((a, b) => a.daysLeft - b.daysLeft);
+  const lowCount = sorted.filter((i) => i.daysLeft < 15).length;
+  const visible = showAll ? sorted : sorted.filter((i) => i.daysLeft < 15);
+
   return (
     <aside className="shelf">
       <h2>თაროზე</h2>
-      <p className="muted">რამდენ დღეს ეყოფა ახლანდელი მარაგი. „აღება“ ამცირებს მარაგს, როგორც ჭკვიან თაროზე.</p>
+      <p className="muted">{lowCount > 0 ? `${lowCount} მასალა მალე გათავდება` : "მარაგი საკმარისია"}</p>
       {error && <p className="notice bad">მარაგი ვერ ჩაიტვირთა.</p>}
       <ul>
-        {items?.map((it) => {
+        {visible.map((it) => {
           const low = it.daysLeft < 10;
           return (
             <li key={it.itemKey} className={low ? "low" : it.daysLeft < 15 ? "mid" : ""}>
@@ -251,10 +256,10 @@ function Shelf() {
                 </span>
                 <span className="take">
                   <button onClick={() => take(it.itemKey, 1)} disabled={it.onHand === 0} aria-label={`აიღე 1 ${it.nameKa}`}>
-                    აიღე 1
+                    −1
                   </button>
                   <button onClick={() => take(it.itemKey, 10)} disabled={it.onHand === 0} aria-label={`აიღე 10 ${it.nameKa}`}>
-                    10
+                    −10
                   </button>
                 </span>
               </div>
@@ -262,6 +267,11 @@ function Shelf() {
           );
         })}
       </ul>
+      {sorted.length > lowCount && (
+        <button className="link-btn" onClick={() => setShowAll(!showAll)}>
+          {showAll ? "მხოლოდ მთავრდება" : `ყველას ნახვა (${sorted.length})`}
+        </button>
+      )}
     </aside>
   );
 }
