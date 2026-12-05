@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "devnet:setup": "tsx scripts/devnet-setup.ts",
-    "devnet:escrow-demo": "tsx scripts/escrow-demo.ts"
+    "devnet:escrow-demo": "tsx scripts/escrow-demo.ts",
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

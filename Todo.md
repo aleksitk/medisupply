@@ -58,9 +58,11 @@ data/                consumption, catalogs, rules
 
 ## 4. MCP მომწოდებლები (დღე 1, 17:00–20:00) [D]
 
-- [ ] `search_products(query, category)`
-- [ ] `get_quote(items)` → **ხელმოწერილი Cart Mandate** (ed25519, tweetnacl)
-- [ ] `create_order(cartMandate, paymentRef)`
+> ✅ 14:55 — `services/suppliers`, `npm run mcp:smoke` გადის. კატალოგები `data/suppliers/*.json` ჯერ **ნიმუშია** → ექიმის მონაცემით შესაცვლელი. C-ში უკვე ჩადებულია injection + Rx პროდუქტი.
+
+- [x] `search_products(query, category)`
+- [x] `get_quote(items)` → **ხელმოწერილი Cart Mandate** (ed25519, tweetnacl)
+- [x] `create_order(cartMandate, paymentRef)`
 - [ ] მიწოდების webhook/callback → policy
 
 ## 5. აგენტი (დღე 1, 17:00–20:00) [D]

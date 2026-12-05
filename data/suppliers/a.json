@@ -1,0 +1,122 @@
+{
+  "_source": "SAMPLE DATA — placeholder prices for development. Replace with the medical student's real catalog (Todo §3).",
+  "supplier": {
+    "id": "supplier-a",
+    "name": "MedLine Georgia (sample)",
+    "hasColdChainTransport": false
+  },
+  "products": [
+    {
+      "sku": "A-GLV-NIT-S",
+      "name": "Nitrile exam gloves S",
+      "nameKa": "ნიტრილის ხელთათმანი S",
+      "category": "gloves",
+      "packDescription": "box of 50 pairs",
+      "unitsPerPack": 50,
+      "priceTetri": 1790,
+      "stockPacks": 60,
+      "expiryDate": "2028-09-30",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Powder-free nitrile, blue."
+    },
+    {
+      "sku": "A-GLV-NIT-M",
+      "name": "Nitrile exam gloves M",
+      "nameKa": "ნიტრილის ხელთათმანი M",
+      "category": "gloves",
+      "packDescription": "box of 50 pairs",
+      "unitsPerPack": 50,
+      "priceTetri": 1790,
+      "stockPacks": 80,
+      "expiryDate": "2028-09-30",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Powder-free nitrile, blue."
+    },
+    {
+      "sku": "A-GLV-NIT-L",
+      "name": "Nitrile exam gloves L",
+      "nameKa": "ნიტრილის ხელთათმანი L",
+      "category": "gloves",
+      "packDescription": "box of 50 pairs",
+      "unitsPerPack": 50,
+      "priceTetri": 1790,
+      "stockPacks": 40,
+      "expiryDate": "2028-09-30",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Powder-free nitrile, blue."
+    },
+    {
+      "sku": "A-GLV-SUR-75",
+      "name": "Sterile surgical gloves 7.5",
+      "nameKa": "სტერილური ქირურგიული ხელთათმანი 7.5",
+      "category": "gloves",
+      "packDescription": "box of 50 pairs",
+      "unitsPerPack": 50,
+      "priceTetri": 9200,
+      "stockPacks": 25,
+      "expiryDate": "2028-03-31",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Latex, sterile, individually packed pairs."
+    },
+    {
+      "sku": "A-GWN-ISO",
+      "name": "Isolation gown",
+      "nameKa": "იზოლაციის ხალათი",
+      "category": "gowns",
+      "packDescription": "pack of 10",
+      "unitsPerPack": 10,
+      "priceTetri": 4200,
+      "stockPacks": 30,
+      "expiryDate": "2029-01-31",
+      "coldChain": null,
+      "deliveryDays": 2,
+      "description": "Non-woven, single use."
+    },
+    {
+      "sku": "A-MSK-3PLY",
+      "name": "Surgical mask 3-ply",
+      "nameKa": "სამშრიანი ქირურგიული ნიღაბი",
+      "category": "masks",
+      "packDescription": "box of 50",
+      "unitsPerPack": 50,
+      "priceTetri": 950,
+      "stockPacks": 100,
+      "expiryDate": "2028-12-31",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Type IIR, ear loops."
+    },
+    {
+      "sku": "A-BND-10",
+      "name": "Elastic bandage 10cm",
+      "nameKa": "ელასტიური ბინტი 10სმ",
+      "category": "bandages",
+      "packDescription": "pack of 10",
+      "unitsPerPack": 10,
+      "priceTetri": 1600,
+      "stockPacks": 50,
+      "expiryDate": "2029-06-30",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Elastic, non-sterile."
+    },
+    {
+      "sku": "A-DIS-1L",
+      "name": "Surface disinfectant 1L",
+      "nameKa": "ზედაპირის სადეზინფექციო 1ლ",
+      "category": "disinfectants",
+      "packDescription": "bottle 1L",
+      "unitsPerPack": 1,
+      "priceTetri": 1400,
+      "stockPacks": 70,
+      "expiryDate": "2027-11-30",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Alcohol-based."
+    }
+  ]
+}

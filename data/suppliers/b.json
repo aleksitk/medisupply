@@ -1,0 +1,100 @@
+{
+  "_source": "SAMPLE DATA — placeholder prices for development. Replace with the medical student's real catalog (Todo §3).",
+  "supplier": {
+    "id": "supplier-b",
+    "name": "BioLab Supply (sample)",
+    "hasColdChainTransport": true
+  },
+  "products": [
+    {
+      "sku": "B-GLV-NIT-M",
+      "name": "Nitrile exam gloves M",
+      "nameKa": "ნიტრილის ხელთათმანი M",
+      "category": "gloves",
+      "packDescription": "box of 50 pairs",
+      "unitsPerPack": 50,
+      "priceTetri": 1950,
+      "stockPacks": 120,
+      "expiryDate": "2029-02-28",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Powder-free nitrile."
+    },
+    {
+      "sku": "B-GLV-SUR-75",
+      "name": "Sterile surgical gloves 7.5",
+      "nameKa": "სტერილური ქირურგიული ხელთათმანი 7.5",
+      "category": "gloves",
+      "packDescription": "box of 50 pairs",
+      "unitsPerPack": 50,
+      "priceTetri": 9800,
+      "stockPacks": 40,
+      "expiryDate": "2028-11-30",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Latex-free, sterile."
+    },
+    {
+      "sku": "B-GWN-SUR",
+      "name": "Sterile surgical gown L",
+      "nameKa": "სტერილური ქირურგიული ხალათი L",
+      "category": "gowns",
+      "packDescription": "pack of 10",
+      "unitsPerPack": 10,
+      "priceTetri": 6800,
+      "stockPacks": 20,
+      "expiryDate": "2028-08-31",
+      "coldChain": null,
+      "deliveryDays": 2,
+      "description": "Reinforced, sterile."
+    },
+    {
+      "sku": "B-RGT-GLU",
+      "name": "Glucose reagent kit",
+      "nameKa": "გლუკოზის რეაგენტის ნაკრები",
+      "category": "lab_reagents",
+      "packDescription": "kit (500 tests)",
+      "unitsPerPack": 1,
+      "priceTetri": 32000,
+      "stockPacks": 12,
+      "expiryDate": "2027-09-30",
+      "coldChain": {
+        "minC": 2,
+        "maxC": 8
+      },
+      "deliveryDays": 2,
+      "description": "Store and transport at 2–8°C."
+    },
+    {
+      "sku": "B-RGT-CRP",
+      "name": "CRP reagent kit",
+      "nameKa": "CRP რეაგენტის ნაკრები",
+      "category": "lab_reagents",
+      "packDescription": "kit (200 tests)",
+      "unitsPerPack": 1,
+      "priceTetri": 41000,
+      "stockPacks": 8,
+      "expiryDate": "2027-08-31",
+      "coldChain": {
+        "minC": 2,
+        "maxC": 8
+      },
+      "deliveryDays": 2,
+      "description": "Store and transport at 2–8°C."
+    },
+    {
+      "sku": "B-DIS-HAND",
+      "name": "Hand antiseptic 500ml",
+      "nameKa": "ხელის ანტისეპტიკი 500მლ",
+      "category": "disinfectants",
+      "packDescription": "bottle 500ml",
+      "unitsPerPack": 1,
+      "priceTetri": 1100,
+      "stockPacks": 90,
+      "expiryDate": "2028-05-31",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "70% alcohol."
+    }
+  ]
+}
