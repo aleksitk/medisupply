@@ -13,9 +13,10 @@ Legend: **[D]** დეველოპერი · **[M]** ექიმი-სტ
 ## 0. ახლავე (15:00-მდე)
 
 - [ ] [B] მასშტაბის დაფიქსირება ამ ფაილით
-- [ ] [D] GitHub repo (public), monorepo სტრუქტურა, `.gitignore`, `.env.example`
+- [x] [D] GitHub repo, monorepo სტრუქტურა, `.gitignore`, `.env.example` (repo public წარდგენამდე)
 - [ ] [D] ორგანიზატორებს: წარდგენის ზუსტი deadline + TBC Sandbox გასაღებები
-- [ ] [M] კლინიკაზე ზარი: თვიური ოპერაციები, პერსონალის რაოდენობა, ხელთათმანის/ხალათის/ნიღბის ხარჯი ბოლო თვეებში
+- [x] [M] კლინიკაზე ზარი: 100–120 ოპერაცია/თვე, 200–240 წყვილი ხელთათმანი/თვე → `data/clinic.json`
+- [ ] [M] დარჩა: პერსონალის რაოდენობა, ხალათის/ნიღბის ხარჯი
 
 ## 1. სტრუქტურა
 
@@ -29,8 +30,8 @@ scripts/             tGEL mint, wallets
 data/                consumption, catalogs, rules
 ```
 
-- [ ] [D] npm/pnpm workspaces, TypeScript config
-- [ ] [D] `packages/shared`: `IntentMandate`, `CartMandate`, `PaymentMandate`, `SensorReading`, `AuditEntry`, `Order`
+- [x] [D] npm workspaces, TypeScript config
+- [x] [D] `packages/shared`: `IntentMandate`, `CartMandate`, `PaymentMandate`, `SensorReading`, `AuditEntry`, `Order`
 
 ## 2. Solana (დღე 1, 14:45–17:00)
 

@@ -1,0 +1,19 @@
+{
+  "_source": "Real figures from a partner clinic in Tbilisi, collected 2026-12-05 by the team's medical student. Ranges as reported; staff count still to be collected.",
+  "clinicId": "clinic-001",
+  "name": "Partner clinic (Tbilisi)",
+  "staffCount": null,
+  "operations": {
+    "perMonthMin": 100,
+    "perMonthMax": 120,
+    "perMonthAverage": 110
+  },
+  "consumption": {
+    "gloves": {
+      "unit": "pair",
+      "perMonthMin": 200,
+      "perMonthMax": 240,
+      "pairsPerOperation": 2
+    }
+  }
+}
