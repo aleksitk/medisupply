@@ -16,6 +16,7 @@ export const Category = z.enum([
   "gowns",
   "masks",
   "bandages",
+  "iv_supplies",
   "disinfectants",
   "lab_reagents",
 ]);
@@ -35,6 +36,8 @@ export type ColdChainRange = z.infer<typeof ColdChainRange>;
 export const Product = z.object({
   sku: z.string(),
   supplierId: z.string(),
+  /** Which clinic inventory item this product fulfils (e.g. "gloves_sterile"); "none" if not stocked */
+  itemKey: z.string(),
   name: z.string(),
   nameKa: z.string(),
   category: z.union([Category, ForbiddenCategory]),

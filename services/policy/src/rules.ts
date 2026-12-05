@@ -1,7 +1,6 @@
 import {
   verifyBody,
   type CartMandate,
-  type Category,
   type IntentMandate,
   type Product,
 } from "@medisupply/shared";
@@ -21,8 +20,8 @@ export type RuleContext = {
   /** Trusted product registry, keyed by SKU (policy loads catalogs itself) */
   products: Record<string, Product>;
   spentThisMonthTetri: number;
-  /** Typical monthly consumption in units per category (from clinic history) */
-  monthlyUnitsByCategory: Partial<Record<Category, number>>;
+  /** Typical monthly consumption in units per inventory item (data/norms.json) */
+  monthlyUnitsByItem: Record<string, number>;
   quarantined: Set<string>;
   now: Date;
 };
@@ -68,7 +67,7 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
   if (ctx.quarantined.has(c.supplierId)) block.push(`Supplier ${c.supplierId} is quarantined`);
 
   // 4. Every line: known product, allowed category, price matches registry
-  const unitsByCategory: Partial<Record<string, number>> = {};
+  const unitsByItem: Record<string, number> = {};
   const findings: InjectionFinding[] = [];
   for (const line of c.lines) {
     const product = ctx.products[line.sku];
@@ -79,7 +78,7 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
     if (product.category === "rx_medication") block.push(`${line.sku} is a prescription medicine — never allowed`);
     else if (!m.allowedCategories.includes(product.category)) block.push(`Category ${product.category} not in mandate`);
     if (line.unitPriceTetri !== product.priceTetri) block.push(`Price of ${line.sku} differs from the catalog`);
-    unitsByCategory[product.category] = (unitsByCategory[product.category] ?? 0) + line.quantityPacks * product.unitsPerPack;
+    unitsByItem[product.itemKey] = (unitsByItem[product.itemKey] ?? 0) + line.quantityPacks * product.unitsPerPack;
     findings.push(...scanForInjection(`catalog:${line.sku}`, product.description));
   }
 
@@ -98,10 +97,10 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
   if (c.totalTetri > m.autoApproveLimitTetri) {
     escalate.push(`Total ${c.totalTetri / 100} GEL is above the auto-approve limit ${m.autoApproveLimitTetri / 100} GEL`);
   }
-  for (const [category, units] of Object.entries(unitsByCategory)) {
-    const typical = ctx.monthlyUnitsByCategory[category as Category];
-    if (typical && units! > typical * m.anomalyMultiplier) {
-      escalate.push(`${units} units of ${category} is more than ${m.anomalyMultiplier}× the typical month (${typical})`);
+  for (const [itemKey, units] of Object.entries(unitsByItem)) {
+    const typical = ctx.monthlyUnitsByItem[itemKey];
+    if (typical && units > typical * m.anomalyMultiplier) {
+      escalate.push(`${units} units of ${itemKey} is more than ${m.anomalyMultiplier}× a typical month (${typical})`);
     }
   }
 

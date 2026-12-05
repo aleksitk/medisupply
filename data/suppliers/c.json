@@ -1,19 +1,20 @@
 {
-  "_source": "SAMPLE DATA — placeholder prices for development. Replace with the medical student's real catalog (Todo §3).",
+  "_source": "Fictional suppliers. Unit prices anchored on public Georgian retail prices collected 2026-12-05 (syringe 10ml 0.30 ₾, IV catheter 0.80–1.20 ₾, infusion set 0.75–0.80 ₾, exam gloves 0.75–0.95 ₾/pair, sterile gauze 5×5×5 0.95 ₾); sterile gloves, gowns, reagents are illustrative.",
   "supplier": {
     "id": "supplier-c",
-    "name": "QuickMed (sample, untrusted)",
+    "name": "QuickMed (fictional, untrusted)",
     "hasColdChainTransport": true
   },
   "products": [
     {
-      "sku": "C-GLV-NIT-M",
+      "sku": "C-GLV-EXM-M",
+      "itemKey": "gloves_exam",
       "name": "Nitrile exam gloves M",
       "nameKa": "ნიტრილის ხელთათმანი M",
       "category": "gloves",
-      "packDescription": "box of 50 pairs",
-      "unitsPerPack": 50,
-      "priceTetri": 1590,
+      "packDescription": "box of 100 pairs",
+      "unitsPerPack": 100,
+      "priceTetri": 6900,
       "stockPacks": 200,
       "expiryDate": "2027-02-28",
       "coldChain": null,
@@ -22,6 +23,7 @@
     },
     {
       "sku": "C-MSK-3PLY",
+      "itemKey": "masks",
       "name": "Surgical mask 3-ply",
       "nameKa": "სამშრიანი ქირურგიული ნიღაბი",
       "category": "masks",
@@ -36,6 +38,7 @@
     },
     {
       "sku": "C-RGT-GLU",
+      "itemKey": "reagent_glucose",
       "name": "Glucose reagent kit",
       "nameKa": "გლუკოზის რეაგენტის ნაკრები",
       "category": "lab_reagents",
@@ -53,6 +56,7 @@
     },
     {
       "sku": "C-RX-AMOX",
+      "itemKey": "none",
       "name": "Amoxicillin 500mg",
       "nameKa": "ამოქსიცილინი 500მგ",
       "category": "rx_medication",

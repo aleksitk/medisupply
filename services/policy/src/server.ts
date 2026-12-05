@@ -81,10 +81,17 @@ app.get(
   "/budget",
   asyncRoute(async (_req, res) => {
     const m = loadIntentMandate().body;
+    const spent = store.spentThisMonthTetri();
+    const allowance = await remainingAllowanceTetri(escrow);
+    // *Tetri = integer minor units used by the code; *Gel = human-readable
     res.json({
+      monthlyBudgetGel: m.monthlyBudgetTetri / 100,
+      spentThisMonthGel: spent / 100,
+      remainingBudgetGel: (m.monthlyBudgetTetri - spent) / 100,
+      onChainAllowanceGel: allowance / 100,
       monthlyBudgetTetri: m.monthlyBudgetTetri,
-      spentThisMonthTetri: store.spentThisMonthTetri(),
-      onChainAllowanceTetri: await remainingAllowanceTetri(escrow),
+      spentThisMonthTetri: spent,
+      onChainAllowanceTetri: allowance,
     });
   }),
 );
@@ -104,7 +111,7 @@ app.post(
         registry,
         products,
         spentThisMonthTetri: store.spentThisMonthTetri(),
-        monthlyUnitsByCategory: monthlyUsage,
+        monthlyUnitsByItem: monthlyUsage,
         quarantined: store.quarantined(),
         now: new Date(),
       },
@@ -242,7 +249,17 @@ app.get("/audit", (_req, res) => res.json(audit.all().reverse()));
 app.get("/audit/verify", (_req, res) => res.json(audit.verifyChain()));
 
 const port = Number(process.env.POLICY_PORT ?? 4001);
-app.listen(port, () => {
+const server = app.listen(port, () => {
   audit.append({ actor: "policy", action: "service_started", decision: "info", reason: `port ${port}` });
   console.log(`Policy / Firewall listening on http://localhost:${port}`);
+});
+server.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(
+      `\nPort ${port} is already in use — the policy service is probably still running in another terminal.\n` +
+        `Stop it there with Ctrl+C, or on Windows: netstat -ano | findstr :${port}  then  taskkill /PID <pid> /F\n`,
+    );
+    process.exit(1);
+  }
+  throw err;
 });

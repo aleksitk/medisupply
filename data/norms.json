@@ -1,0 +1,116 @@
+{
+  "_source": "Monthly ranges for ~110 operations/month (general + laparoscopic surgery). 'clinic' = reported by the clinic; 'estimate' = desk-research estimate; 'team-assumption' = demo item for the cold-chain flow.",
+  "baselineOperationsPerMonth": 110,
+  "items": [
+    {
+      "itemKey": "gloves_sterile",
+      "category": "gloves",
+      "unit": "pair",
+      "nameKa": "სტერილური ქირურგიული ხელთათმანი",
+      "perMonthMin": 200,
+      "perMonthMax": 240,
+      "perMonthAverage": 220.0,
+      "perOperation": 2.0,
+      "source": "clinic"
+    },
+    {
+      "itemKey": "gloves_exam",
+      "category": "gloves",
+      "unit": "pair",
+      "nameKa": "არასტერილური ხელთათმანი",
+      "perMonthMin": 1500,
+      "perMonthMax": 2000,
+      "perMonthAverage": 1750.0,
+      "perOperation": 15.9091,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "masks",
+      "category": "masks",
+      "unit": "piece",
+      "nameKa": "სამედიცინო ნიღაბი",
+      "perMonthMin": 300,
+      "perMonthMax": 400,
+      "perMonthAverage": 350.0,
+      "perOperation": 3.1818,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "gowns_sterile",
+      "category": "gowns",
+      "unit": "piece",
+      "nameKa": "სტერილური ხალათი",
+      "perMonthMin": 120,
+      "perMonthMax": 150,
+      "perMonthAverage": 135.0,
+      "perOperation": 1.2273,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "syringe_10ml",
+      "category": "iv_supplies",
+      "unit": "piece",
+      "nameKa": "შპრიცი 10 მლ",
+      "perMonthMin": 250,
+      "perMonthMax": 350,
+      "perMonthAverage": 300.0,
+      "perOperation": 2.7273,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "iv_catheter",
+      "category": "iv_supplies",
+      "unit": "piece",
+      "nameKa": "ვენური კათეტერი",
+      "perMonthMin": 120,
+      "perMonthMax": 150,
+      "perMonthAverage": 135.0,
+      "perOperation": 1.2273,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "infusion_set",
+      "category": "iv_supplies",
+      "unit": "piece",
+      "nameKa": "საინფუზიო სისტემა",
+      "perMonthMin": 150,
+      "perMonthMax": 200,
+      "perMonthAverage": 175.0,
+      "perOperation": 1.5909,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "gauze_sterile",
+      "category": "bandages",
+      "unit": "pack",
+      "nameKa": "სტერილური მარლა (5×5, 5 ც.)",
+      "perMonthMin": 500,
+      "perMonthMax": 700,
+      "perMonthAverage": 600.0,
+      "perOperation": 5.4545,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "disinfectant",
+      "category": "disinfectants",
+      "unit": "liter",
+      "nameKa": "სადეზინფექციო საშუალება",
+      "perMonthMin": 15,
+      "perMonthMax": 25,
+      "perMonthAverage": 20.0,
+      "perOperation": 0.1818,
+      "source": "estimate"
+    },
+    {
+      "itemKey": "reagent_glucose",
+      "category": "lab_reagents",
+      "unit": "kit",
+      "nameKa": "გლუკოზის რეაგენტის ნაკრები (2–8°C)",
+      "perMonthMin": 1,
+      "perMonthMax": 2,
+      "perMonthAverage": 1.5,
+      "perOperation": 0.0136,
+      "source": "team-assumption"
+    }
+  ]
+}

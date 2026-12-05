@@ -1,0 +1,14 @@
+{
+  "name": "@medisupply/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/cli.ts",
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "@medisupply/shared": "*",
+    "@medisupply/suppliers": "*",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^3.25.0"
+  }
+}

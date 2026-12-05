@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PublicKey } from "@solana/web3.js";
-import { IntentMandate, type Category, type Product } from "@medisupply/shared";
+import { IntentMandate, type Product } from "@medisupply/shared";
 import { getConnection, loadDevnetConfig, loadKeypair, type EscrowContext } from "@medisupply/solana";
 import { SUPPLIER_IDS, loadCatalog } from "@medisupply/suppliers/src/catalog.ts";
 import { REPO_ROOT, runtimeFile } from "./paths.ts";
@@ -30,13 +30,12 @@ export function loadProducts(): Record<string, Product> {
   return all;
 }
 
-/** Typical monthly consumption per category, from the clinic's real figures. */
-export function loadMonthlyUsage(): Partial<Record<Category, number>> {
-  const clinic = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "data", "clinic.json"), "utf8"));
-  const usage: Partial<Record<Category, number>> = {};
-  const gloves = clinic?.consumption?.gloves;
-  if (gloves?.perMonthMin && gloves?.perMonthMax) usage.gloves = Math.round((gloves.perMonthMin + gloves.perMonthMax) / 2);
-  return usage;
+/** Typical monthly consumption per inventory item (data/norms.json). */
+export function loadMonthlyUsage(): Record<string, number> {
+  const norms = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "data", "norms.json"), "utf8")) as {
+    items: Array<{ itemKey: string; perMonthAverage: number }>;
+  };
+  return Object.fromEntries(norms.items.map((i) => [i.itemKey, i.perMonthAverage]));
 }
 
 export function loadEscrowContext(): EscrowContext {

@@ -13,7 +13,7 @@ const body: IntentMandateBody = {
   clinicId: "clinic-001",
   monthlyBudgetTetri: gelToTetri(8_000),
   autoApproveLimitTetri: gelToTetri(1_500),
-  allowedCategories: ["gloves", "gowns", "masks", "bandages", "disinfectants", "lab_reagents"],
+  allowedCategories: ["gloves", "gowns", "masks", "bandages", "iv_supplies", "disinfectants", "lab_reagents"],
   supplierAllowlist: ["supplier-a", "supplier-b", "supplier-c"],
   anomalyMultiplier: 1.5,
   validFrom: now.toISOString(),

@@ -1,27 +1,14 @@
 {
-  "_source": "SAMPLE DATA — placeholder prices for development. Replace with the medical student's real catalog (Todo §3).",
+  "_source": "Fictional suppliers. Unit prices anchored on public Georgian retail prices collected 2026-12-05 (syringe 10ml 0.30 ₾, IV catheter 0.80–1.20 ₾, infusion set 0.75–0.80 ₾, exam gloves 0.75–0.95 ₾/pair, sterile gauze 5×5×5 0.95 ₾); sterile gloves, gowns, reagents are illustrative.",
   "supplier": {
     "id": "supplier-b",
-    "name": "BioLab Supply (sample)",
+    "name": "BioLab Supply (fictional)",
     "hasColdChainTransport": true
   },
   "products": [
     {
-      "sku": "B-GLV-NIT-M",
-      "name": "Nitrile exam gloves M",
-      "nameKa": "ნიტრილის ხელთათმანი M",
-      "category": "gloves",
-      "packDescription": "box of 50 pairs",
-      "unitsPerPack": 50,
-      "priceTetri": 1950,
-      "stockPacks": 120,
-      "expiryDate": "2029-02-28",
-      "coldChain": null,
-      "deliveryDays": 1,
-      "description": "Powder-free nitrile."
-    },
-    {
-      "sku": "B-GLV-SUR-75",
+      "sku": "B-GLV-STR-75",
+      "itemKey": "gloves_sterile",
       "name": "Sterile surgical gloves 7.5",
       "nameKa": "სტერილური ქირურგიული ხელთათმანი 7.5",
       "category": "gloves",
@@ -32,10 +19,26 @@
       "expiryDate": "2028-11-30",
       "coldChain": null,
       "deliveryDays": 1,
-      "description": "Latex-free, sterile."
+      "description": "Latex-free, sterile. CE, ISO 13485."
     },
     {
-      "sku": "B-GWN-SUR",
+      "sku": "B-GLV-EXM-M",
+      "itemKey": "gloves_exam",
+      "name": "Nitrile exam gloves M",
+      "nameKa": "ნიტრილის ხელთათმანი M",
+      "category": "gloves",
+      "packDescription": "box of 100 pairs",
+      "unitsPerPack": 100,
+      "priceTetri": 8500,
+      "stockPacks": 80,
+      "expiryDate": "2029-02-28",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Powder-free nitrile."
+    },
+    {
+      "sku": "B-GWN-STR",
+      "itemKey": "gowns_sterile",
       "name": "Sterile surgical gown L",
       "nameKa": "სტერილური ქირურგიული ხალათი L",
       "category": "gowns",
@@ -49,7 +52,23 @@
       "description": "Reinforced, sterile."
     },
     {
+      "sku": "B-IVC-20G",
+      "itemKey": "iv_catheter",
+      "name": "IV catheter 20G",
+      "nameKa": "ვენური კათეტერი 20G",
+      "category": "iv_supplies",
+      "packDescription": "box of 50",
+      "unitsPerPack": 50,
+      "priceTetri": 5200,
+      "stockPacks": 30,
+      "expiryDate": "2029-01-31",
+      "coldChain": null,
+      "deliveryDays": 1,
+      "description": "Safety catheter."
+    },
+    {
       "sku": "B-RGT-GLU",
+      "itemKey": "reagent_glucose",
       "name": "Glucose reagent kit",
       "nameKa": "გლუკოზის რეაგენტის ნაკრები",
       "category": "lab_reagents",
@@ -66,30 +85,14 @@
       "description": "Store and transport at 2–8°C."
     },
     {
-      "sku": "B-RGT-CRP",
-      "name": "CRP reagent kit",
-      "nameKa": "CRP რეაგენტის ნაკრები",
-      "category": "lab_reagents",
-      "packDescription": "kit (200 tests)",
-      "unitsPerPack": 1,
-      "priceTetri": 41000,
-      "stockPacks": 8,
-      "expiryDate": "2027-08-31",
-      "coldChain": {
-        "minC": 2,
-        "maxC": 8
-      },
-      "deliveryDays": 2,
-      "description": "Store and transport at 2–8°C."
-    },
-    {
       "sku": "B-DIS-HAND",
-      "name": "Hand antiseptic 500ml",
-      "nameKa": "ხელის ანტისეპტიკი 500მლ",
+      "itemKey": "disinfectant",
+      "name": "Hand antiseptic 1 L",
+      "nameKa": "ხელის ანტისეპტიკი 1ლ",
       "category": "disinfectants",
-      "packDescription": "bottle 500ml",
+      "packDescription": "bottle 1 L",
       "unitsPerPack": 1,
-      "priceTetri": 1100,
+      "priceTetri": 1600,
       "stockPacks": 90,
       "expiryDate": "2028-05-31",
       "coldChain": null,

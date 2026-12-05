@@ -1,0 +1,45 @@
+{
+  "_source": "Demo shelf stock on the day of the demo. The smart-shelf simulation updates these numbers.",
+  "items": [
+    {
+      "itemKey": "gloves_sterile",
+      "onHandUnits": 40
+    },
+    {
+      "itemKey": "gloves_exam",
+      "onHandUnits": 900
+    },
+    {
+      "itemKey": "masks",
+      "onHandUnits": 250
+    },
+    {
+      "itemKey": "gowns_sterile",
+      "onHandUnits": 30
+    },
+    {
+      "itemKey": "syringe_10ml",
+      "onHandUnits": 220
+    },
+    {
+      "itemKey": "iv_catheter",
+      "onHandUnits": 35
+    },
+    {
+      "itemKey": "infusion_set",
+      "onHandUnits": 150
+    },
+    {
+      "itemKey": "gauze_sterile",
+      "onHandUnits": 120
+    },
+    {
+      "itemKey": "disinfectant",
+      "onHandUnits": 12
+    },
+    {
+      "itemKey": "reagent_glucose",
+      "onHandUnits": 0
+    }
+  ]
+}

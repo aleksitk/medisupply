@@ -1,19 +1,48 @@
 {
-  "_source": "Real figures from a partner clinic in Tbilisi, collected 2026-12-05 by the team's medical student. Ranges as reported; staff count still to be collected.",
+  "_source": "Partner clinic, surgery department, Tbilisi. Operations and glove figures reported by the clinic (2026-12-05). Staff and operation types provided by the team's medical student. Items marked 'estimate' in norms.json come from a desk-research estimate, not clinic records.",
   "clinicId": "clinic-001",
-  "name": "Partner clinic (Tbilisi)",
-  "staffCount": null,
+  "name": "Partner clinic — surgery department (Tbilisi)",
+  "operationTypes": [
+    "general_surgery",
+    "laparoscopic"
+  ],
+  "staff": {
+    "surgeons": 3,
+    "operatingNurse": 1,
+    "nurseAssistant": 1,
+    "anesthesiologist": 1,
+    "anesthesiaNurse": 1,
+    "total": 7
+  },
+  "staffCount": 7,
   "operations": {
     "perMonthMin": 100,
     "perMonthMax": 120,
-    "perMonthAverage": 110
+    "perMonthAverage": 110,
+    "plannedNextMonth": 120
   },
   "consumption": {
     "gloves": {
       "unit": "pair",
       "perMonthMin": 200,
       "perMonthMax": 240,
-      "pairsPerOperation": 2
+      "pairsPerOperation": 2,
+      "_assumption": "Treated as sterile surgical gloves — TO CONFIRM with the clinic"
     }
+  },
+  "receiving": {
+    "_source": "estimate",
+    "standardDeliveryMinutes": [
+      45,
+      75
+    ],
+    "largeMixedDeliveryMinutes": [
+      90,
+      180
+    ]
+  },
+  "policy": {
+    "safetyStockDays": 10,
+    "bufferPercent": 15
   }
 }

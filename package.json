@@ -16,7 +16,8 @@
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",
     "policy": "tsx services/policy/src/server.ts",
     "mandate:create": "tsx scripts/create-mandate.ts",
-    "policy:test": "tsx scripts/policy-rules-test.ts"
+    "policy:test": "tsx scripts/policy-rules-test.ts",
+    "agent": "tsx services/agent/src/cli.ts"
   },
   "devDependencies": {
     "@types/bs58": "^4.0.4",
