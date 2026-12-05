@@ -16,6 +16,8 @@ type NormItem = {
   category: string;
   unit: string;
   nameKa: string;
+  perMonthMin: number;
+  perMonthMax: number;
   perMonthAverage: number;
   perOperation: number;
   source: string;
@@ -43,6 +45,9 @@ export type ForecastLine = {
   itemKey: string;
   nameKa: string;
   unit: string;
+  perOperation: number;
+  perMonthMin: number;
+  perMonthMax: number;
   onHand: number;
   expectedUse: number;
   target: number;
@@ -70,6 +75,9 @@ export function forecastDemand(args: { plannedOperations?: number; itemKeys?: st
         itemKey: n.itemKey,
         nameKa: n.nameKa,
         unit: n.unit,
+        perOperation: n.perOperation,
+        perMonthMin: n.perMonthMin,
+        perMonthMax: n.perMonthMax,
         onHand,
         expectedUse,
         target,

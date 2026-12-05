@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
-import { api, gel, STATUS_KA, SUPPLIER_KA, type DeliveryResult, type Evidence, type Order } from "../api.ts";
+import { api, gel, SUPPLIER_KA, type DeliveryResult, type Evidence, type Order } from "../api.ts";
+import { PaymentTrack } from "./ui.tsx";
 import { usePoll } from "../usePoll.ts";
 import { TempChart } from "./TempChart.tsx";
 
 const PROFILES = [
-  { id: "normal", label: "ნორმალური", hint: "2–8°C მთელი გზა" },
-  { id: "breach", label: "დარღვევა", hint: "~40 წთ 10–11°C-ზე" },
-  { id: "forged", label: "გაყალბებული", hint: "უცნობი გასაღებით ხელმოწერილი" },
+  { id: "normal", label: "ნორმალური", hint: "მთელი გზა 2–8°C" },
+  { id: "breach", label: "ტემპერატურა დაირღვა", hint: "დაახლ. 40 წუთი 10–11°C-ზე" },
+  { id: "forged", label: "ყალბი ჩანაწერი", hint: "ხელმოწერილია უცნობი მოწყობილობით" },
 ] as const;
 
 /** Shrink the photo in the browser so the upload stays small (max 1280 px, JPEG). */
@@ -54,105 +55,106 @@ export function CourierSim() {
   }
 
   return (
-    <div className="courier">
-      <section className="card">
-        <div className="card-head">
-          <h2>მიწოდების სიმულატორი</h2>
-          <span className="muted">კურიერი + ტემპერატურის სენსორი + მიმღები მედდა</span>
-        </div>
-        {error && <p className="error">{error}</p>}
+    <div className="delivery">
+      <section className="form">
+        {error && <p className="notice bad">შეკვეთების სერვისი არ პასუხობს.</p>}
 
-        <label className="field">
-          <span>1. შეკვეთა (ესქროუში ჩაკეტილი)</span>
+        <fieldset>
+          <legend>შეკვეთა</legend>
           {deliverable.length === 0 ? (
-            <p className="muted">მისაწოდებელი შეკვეთა არ არის — ჯერ აგენტმა უნდა შეუკვეთოს.</p>
+            <p className="empty-state">მისაღები შეკვეთა არ არის. ჯერ შეუკვეთე რამე „მარაგის შევსებიდან“.</p>
           ) : (
             <select value={selected?.id} onChange={(e) => setOrderId(e.target.value)}>
               {deliverable.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.id} · {SUPPLIER_KA[o.cart.body.supplierId]} · {gel(o.amountTetri)} · {STATUS_KA[o.status]}
-                  {o.cart.body.requiresColdChain ? " · ❄️" : ""}
+                  {SUPPLIER_KA[o.cart.body.supplierId]}, {gel(o.amountTetri)}
+                  {o.cart.body.requiresColdChain ? ", ცივი ჯაჭვი" : ""}
+                  {o.status === "disputed" ? " (განმეორებითი შემოწმება)" : ""} — {o.id}
                 </option>
               ))}
             </select>
           )}
-        </label>
+          {selected && (
+            <ul className="plain muted">
+              {selected.cart.body.lines.map((l) => (
+                <li key={l.sku}>
+                  {l.sku}, {l.quantityPacks} შეფუთვა
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
 
-        {selected && (
-          <ul className="lines">
-            {selected.cart.body.lines.map((l) => (
-              <li key={l.sku}>
-                <code>{l.sku}</code> × {l.quantityPacks} შეფუთვა
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="field">
-          <span>2. სენსორის ჩანაწერი {selected && !selected.cart.body.requiresColdChain && <em>(ამ შეკვეთას ცივი ჯაჭვი არ სჭირდება)</em>}</span>
-          <div className="segmented">
+        <fieldset>
+          <legend>ტრანსპორტის ტემპერატურა</legend>
+          {selected && !selected.cart.body.requiresColdChain && <p className="muted">ამ შეკვეთას მაცივარი არ სჭირდება, ჩანაწერი არ გამოიყენება.</p>}
+          <div className={selected && !selected.cart.body.requiresColdChain ? "choices off" : "choices"} role="radiogroup">
             {PROFILES.map((p) => (
-              <button key={p.id} className={profile === p.id ? "active" : ""} onClick={() => setProfile(p.id)}>
-                {p.label}
-                <small>{p.hint}</small>
-              </button>
+              <label key={p.id} className={profile === p.id ? "choice on" : "choice"}>
+                <input type="radio" name="profile" value={p.id} checked={profile === p.id} onChange={() => setProfile(p.id)} />
+                <span>
+                  {p.label}
+                  <small>{p.hint}</small>
+                </span>
+              </label>
             ))}
           </div>
-        </div>
+        </fieldset>
 
-        <label className="field">
-          <span>3. მიღების ფოტო (არასავალდებულო — Gemini vision ამოწმებს)</span>
+        <fieldset>
+          <legend>მიღების ფოტო</legend>
+          <p className="muted">არასავალდებულო. ფოტოზე სისტემა ითვლის შეფუთვებს და ამოწმებს ვარგისიანობას.</p>
           <input type="file" accept="image/*" onChange={async (e) => setPhoto(e.target.files?.[0] ? await toJpeg(e.target.files[0]) : null)} />
-          {photo && <img className="photo-preview" src={photo.preview} alt="მიღების ფოტო" />}
-        </label>
+          {photo && <img className="photo" src={photo.preview} alt="მიღების ფოტო" />}
+        </fieldset>
 
-        <button className="primary big" disabled={!selected || busy} onClick={submit}>
-          {busy ? "მოწმდება და ფორმდება Solana-ზე…" : "მიწოდება"}
+        <button className="btn primary wide" disabled={!selected || busy} onClick={submit}>
+          {busy ? "მოწმდება…" : "მიწოდების დადასტურება"}
         </button>
-        {err && <p className="error">{err}</p>}
+        {err && <p className="notice bad">{err}</p>}
       </section>
 
-      <section className="card">
-        <div className="card-head">
-          <h2>შედეგი</h2>
-        </div>
-        {!result && <p className="muted">აქ გამოჩნდება ცივი ჯაჭვის შემოწმება, ფოტოს ანალიზი და ესქროუს გადაწყვეტილება.</p>}
+      <section className="outcome">
+        {!result && <p className="empty-state">შემოწმების შედეგი აქ გამოჩნდება: ტემპერატურა, ფოტო და ვის გადაეცა თანხა.</p>}
         {result && (
-          <div className="result">
-            <div className={`verdict ${result.settlement.hold ? "hold" : result.settlement.refundTetri > 0 ? "refund" : "release"}`}>
-              {result.settlement.hold
-                ? "⏸ შეჩერებულია — საჭიროა ადამიანის განხილვა"
-                : result.settlement.refundTetri > 0 && result.settlement.releaseTetri === 0
-                  ? `↩ სრულად დაბრუნდა კლინიკას: ${gel(result.settlement.refundTetri)}`
-                  : result.settlement.refundTetri > 0
-                    ? `ნაწილობრივ: მომწოდებელს ${gel(result.settlement.releaseTetri)}, კლინიკას ↩ ${gel(result.settlement.refundTetri)}`
-                    : `✓ გადახდილია მომწოდებელზე: ${gel(result.settlement.releaseTetri)}`}
+          <div className="stack">
+            <div className={`verdict ${result.settlement.hold ? "warn" : result.settlement.releaseTetri === 0 ? "bad" : result.settlement.refundTetri > 0 ? "warn" : "good"}`}>
+              <h2>
+                {result.settlement.hold
+                  ? "თანხა შეჩერებულია, საჭიროა ადამიანის განხილვა"
+                  : result.settlement.refundTetri > 0 && result.settlement.releaseTetri === 0
+                    ? `${gel(result.settlement.refundTetri)} დაუბრუნდა კლინიკას`
+                    : result.settlement.refundTetri > 0
+                      ? `მომწოდებელს ${gel(result.settlement.releaseTetri)}, კლინიკას დაუბრუნდა ${gel(result.settlement.refundTetri)}`
+                      : `მომწოდებელს გადაეცა ${gel(result.settlement.releaseTetri)}`}
+              </h2>
+              <PaymentTrack order={result} size="lg" />
               {result.explorer.settle && (
                 <a href={result.explorer.settle} target="_blank" rel="noreferrer">
-                  Solana Explorer ↗
+                  ტრანზაქციის ნახვა Solana Explorer-ში
                 </a>
               )}
             </div>
-            <ul className="reasons">
+            <ul className="plain">
               {result.settlement.reasons.map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>
             {result.coldChain && (
-              <>
-                <h3>ცივი ჯაჭვი</h3>
-                <p className="muted">
-                  ჩანაწერები: {result.coldChain.readings} · ხელმოწერები: {result.coldChain.signaturesValid ? "ვალიდური ✓" : "არავალიდური ✗"} ·
-                  დარღვევა: {result.coldChain.breachMinutes} წთ · მაქს: {result.coldChain.maxTemperatureC ?? "—"}°C
-                </p>
+              <div>
+                <p className="label">ტემპერატურა გზაში</p>
                 {evidence?.sensorLog && <TempChart readings={evidence.sensorLog.readings} range={result.coldChain.range} />}
-              </>
+                <p className="muted">
+                  {result.coldChain.readings} ჩანაწერი, ხელმოწერები {result.coldChain.signaturesValid ? "ნამდვილია" : "არ არის ნამდვილი"}.
+                  დასაშვებს გარეთ: {result.coldChain.breachMinutes} წუთი. მაქსიმუმი: {result.coldChain.maxTemperatureC ?? "—"}°C.
+                </p>
+              </div>
             )}
             {result.vision != null && (
-              <>
-                <h3>ფოტოს ანალიზი</h3>
+              <details>
+                <summary>ფოტოს ანალიზის დეტალები</summary>
                 <pre>{JSON.stringify(result.vision, null, 2)}</pre>
-              </>
+              </details>
             )}
           </div>
         )}

@@ -8,6 +8,8 @@ export type PolicyOrder = {
   status: OrderStatus;
   cart: CartMandate;
   justification: string;
+  /** Agent-built, human-readable order explanation (checked against the signed cart; informational only) */
+  report?: unknown;
   evaluation: Evaluation;
   amountTetri: number;
   escrowAccount: string | null;

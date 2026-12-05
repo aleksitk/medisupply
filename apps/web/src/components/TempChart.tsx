@@ -29,9 +29,9 @@ export function TempChart({ readings, range }: { readings: Reading[]; range: { m
       {pts.map(([px, py, c], i) => (
         <circle key={i} cx={px} cy={py} r={3} className={c < range.minC || c > range.maxC ? "out" : "in"} />
       ))}
-      <text x={P.l} y={H - 6}>{new Date(t0).toLocaleTimeString("ka-GE", { hour: "2-digit", minute: "2-digit" })}</text>
+      <text x={P.l} y={H - 6}>{new Date(t0).toLocaleTimeString("ka-GE", { hour: "2-digit", minute: "2-digit", hour12: false })}</text>
       <text x={W - P.r} y={H - 6} textAnchor="end">
-        {new Date(t1).toLocaleTimeString("ka-GE", { hour: "2-digit", minute: "2-digit" })}
+        {new Date(t1).toLocaleTimeString("ka-GE", { hour: "2-digit", minute: "2-digit", hour12: false })}
       </text>
       <text x={W - P.r} y={y(range.maxC) - 4} textAnchor="end" className="band-label">
         დასაშვები {range.minC}–{range.maxC}°C

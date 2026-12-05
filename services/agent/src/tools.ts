@@ -6,7 +6,8 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { CartMandate, tetriToGel } from "@medisupply/shared";
 import { callJson, connectSupplier } from "@medisupply/suppliers/src/client.ts";
 import { SUPPLIER_IDS, type SupplierId } from "@medisupply/suppliers/src/catalog.ts";
-import { forecastDemand, loadInventory, loadNorms } from "./forecast.ts";
+import { forecastDemand, loadInventory, loadNorms, type ForecastLine } from "./forecast.ts";
+import { buildReport, type OfferInfo, type OrderReport } from "./report.ts";
 import type { ToolSpec } from "./llm.ts";
 
 const POLICY_URL = process.env.POLICY_URL ?? "http://localhost:4001";
@@ -102,6 +103,10 @@ export class ToolBox {
   private clients = new Map<SupplierId, Client>();
   /** Signed carts are kept here; the LLM only sees ids and totals. */
   private carts = new Map<string, CartMandate>();
+  /** Offer details per SKU and the last forecast — used to build the deterministic order report */
+  private offers = new Map<string, OfferInfo>();
+  private forecast: { plannedOperations: number; bufferPercent: number; lines: Map<string, ForecastLine> } | null = null;
+  private reports = new Map<string, OrderReport>();
   /** Every tool call and result, for the UI and debugging */
   readonly log: Array<{ tool: string; args: unknown; result: unknown }> = [];
 
@@ -133,11 +138,16 @@ export class ToolBox {
         return loadNorms().map((n) => ({ itemKey: n.itemKey, nameKa: n.nameKa, unit: n.unit, onHand: inv[n.itemKey] ?? 0 }));
       }
 
-      case "forecast_demand":
-        return forecastDemand({
+      case "forecast_demand": {
+        const f = forecastDemand({
           plannedOperations: typeof args.plannedOperations === "number" ? args.plannedOperations : undefined,
           itemKeys: Array.isArray(args.itemKeys) ? (args.itemKeys as string[]) : undefined,
         });
+        const lines = new Map(this.forecast?.plannedOperations === f.plannedOperations ? this.forecast.lines : []);
+        for (const l of f.lines) lines.set(l.itemKey, l);
+        this.forecast = { plannedOperations: f.plannedOperations, bufferPercent: f.bufferPercent, lines };
+        return f;
+      }
 
       case "search_suppliers": {
         const itemKey = String(args.itemKey ?? "");
@@ -152,6 +162,16 @@ export class ToolBox {
             }>;
           }>(await this.client(id), "search_products", { itemKey });
           for (const p of res.products) {
+            this.offers.set(p.sku, {
+              itemKey,
+              supplierName: res.supplierName,
+              nameKa: p.nameKa,
+              pack: p.packDescription,
+              unitsPerPack: p.unitsPerPack,
+              expiryDate: p.expiryDate,
+              deliveryDays: p.deliveryDays,
+              needsColdChain: p.coldChain !== null,
+            });
             offers.push({
               supplierId: id,
               supplierName: res.supplierName,
@@ -178,14 +198,26 @@ export class ToolBox {
         if (!SUPPLIER_IDS.includes(supplierId)) return { error: `Unknown supplier ${supplierId}` };
         const cart = CartMandate.parse(await callJson(await this.client(supplierId), "get_quote", { lines: args.lines }));
         this.carts.set(cart.body.id, cart);
+        // make sure every quoted item has a forecast line (default plan) so the report can explain it
+        const missing = cart.body.lines
+          .map((l) => this.offers.get(l.sku)?.itemKey)
+          .filter((k): k is string => !!k && !this.forecast?.lines.has(k));
+        if (missing.length) {
+          const f = forecastDemand({ plannedOperations: this.forecast?.plannedOperations, itemKeys: missing });
+          const lines = new Map(this.forecast?.lines ?? []);
+          for (const l of f.lines) lines.set(l.itemKey, l);
+          this.forecast = { plannedOperations: f.plannedOperations, bufferPercent: f.bufferPercent, lines };
+        }
+        const report = buildReport(cart, this.offers, this.forecast);
+        this.reports.set(cart.body.id, report);
         return {
           cartMandateId: cart.body.id,
           supplierId,
           totalGel: tetriToGel(cart.body.totalTetri),
-          lines: cart.body.lines.map((l) => ({ sku: l.sku, quantityPacks: l.quantityPacks, lineTotalGel: tetriToGel(l.lineTotalTetri) })),
           requiresColdChain: cart.body.requiresColdChain,
           deliverBy: cart.body.deliverBy,
           signedBySupplier: true,
+          report,
         };
       }
 
@@ -195,7 +227,11 @@ export class ToolBox {
         const res = await fetch(`${POLICY_URL}/payments/request`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cartMandate: cart, justification: String(args.justification ?? "") }),
+          body: JSON.stringify({
+            cartMandate: cart,
+            justification: String(args.justification ?? ""),
+            report: this.reports.get(cart.body.id) ?? null,
+          }),
         });
         const order = (await res.json()) as {
           id: string; status: string; error?: string;
@@ -225,6 +261,7 @@ export class ToolBox {
           reasons: order.evaluation?.reasons,
           escrowExplorer: order.explorer?.lock ?? null,
           supplierOrderId,
+          report: this.reports.get(cart.body.id) ?? null,
         };
       }
 

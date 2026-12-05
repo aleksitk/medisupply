@@ -106,9 +106,24 @@ app.get(
 app.post(
   "/payments/request",
   asyncRoute(async (req, res) => {
-    const { cartMandate, justification } = z
-      .object({ cartMandate: CartMandate, justification: z.string().max(4000) })
+    const { cartMandate, justification, report } = z
+      .object({
+        cartMandate: CartMandate,
+        justification: z.string().max(4000),
+        /** Agent-built explanation for humans. Informational only — never used by the rules. */
+        report: z
+          .object({ totalGel: z.number(), lines: z.array(z.object({ sku: z.string(), quantityPacks: z.number() }).passthrough()) })
+          .passthrough()
+          .nullable()
+          .optional(),
+      })
       .parse(req.body);
+    // the report is shown to the approver only if its numbers match the supplier-signed cart
+    const reportMatchesCart =
+      !!report &&
+      Math.round(report.totalGel * 100) === cartMandate.body.totalTetri &&
+      report.lines.length === cartMandate.body.lines.length &&
+      report.lines.every((l, i) => l.sku === cartMandate.body.lines[i]?.sku && l.quantityPacks === cartMandate.body.lines[i]?.quantityPacks);
 
     const evaluation = evaluatePurchase(
       {
@@ -131,6 +146,7 @@ app.post(
       status: evaluation.decision === "allow" ? "approved" : evaluation.decision === "escalate" ? "awaiting_approval" : "blocked",
       cart: cartMandate,
       justification,
+      report: reportMatchesCart ? report : null,
       evaluation,
       amountTetri: cartMandate.body.totalTetri,
       escrowAccount: null,

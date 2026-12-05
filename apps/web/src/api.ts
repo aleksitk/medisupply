@@ -9,6 +9,7 @@ export type Order = {
   releasedTetri: number;
   refundedTetri: number;
   justification: string;
+  report?: import("./components/OrderReport.tsx").Report | null;
   approvedBy: string | null;
   createdAt: string;
   cart: {
