@@ -78,13 +78,15 @@ data/                consumption, catalogs, rules
 
 ## 6. Policy / Firewall [D]
 
-- [ ] Intent Mandate (ბიუჯეტი, auto-limit, კატეგორიები, allowlist, ვადა)
-- [ ] Cart Mandate-ის ხელმოწერის შემოწმება
-- [ ] წესები: კატეგორია, თანხა, მომწოდებელი allowlist-ში, მიმღების საფულე არ შეცვლილა, Rx აკრძალულია
-- [ ] ანომალია: შეკვეთა > 1.5× ისტორიული საშუალო → HITL
-- [ ] Injection სკანერი შემომავალ ტექსტზე → კარანტინი
-- [ ] HITL: ზღვარს ზემოთ → admin approval (UI)
-- [ ] Audit log: SQLite, append-only, `prev_hash` ჯაჭვი, hash → Memo
+> ✅ 15:10 — `services/policy` (Express, :4001). `npm run policy:test` → 11/11. Audit log = JSONL hash-ჯაჭვით (SQLite-ის ნაცვლად, Windows-ზე native build-ის გარეშე).
+
+- [x] Intent Mandate (ბიუჯეტი, auto-limit, კატეგორიები, allowlist, ვადა) — `npm run mandate:create`
+- [x] Cart Mandate-ის ხელმოწერის შემოწმება
+- [x] წესები: კატეგორია, თანხა, მომწოდებელი allowlist-ში, მიმღების საფულე არ შეცვლილა, Rx აკრძალულია, ფასი = კატალოგი
+- [x] ანომალია: შეკვეთა > 1.5× ისტორიული საშუალო → HITL (ჯერ მხოლოდ ხელთათმანზე — სხვა კატეგორიებს ექიმის მონაცემი სჭირდება)
+- [x] Injection სკანერი შემომავალ ტექსტზე → კარანტინი
+- [x] HITL: ზღვარს ზემოთ → admin approval (API მზადაა: `/approvals`; UI → §7)
+- [x] Audit log: append-only, `prev_hash` ჯაჭვი, hash → Memo, `/audit/verify`
 
 ## 7. React UI (დღე 2, 10:30–13:00) [D]
 
