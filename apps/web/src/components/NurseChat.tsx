@@ -114,7 +114,7 @@ export function NurseChat() {
               </p>
             ) : (
               <div key={i} className="msg-agent">
-                {g.item.kind === "agent" && g.item.text}
+                {g.item.kind === "agent" && <RichText text={g.item.text} />}
               </div>
             ),
           )}
@@ -277,6 +277,24 @@ function Shelf() {
         </button>
       )}
     </aside>
+  );
+}
+
+/** Agent text: render **bold** and `code` lightly instead of showing raw markdown marks. */
+function RichText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.startsWith("**") && p.endsWith("**") ? (
+          <strong key={i}>{p.slice(2, -2)}</strong>
+        ) : p.startsWith("`") && p.endsWith("`") ? (
+          <span key={i}>{p.slice(1, -1)}</span>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
   );
 }
 
