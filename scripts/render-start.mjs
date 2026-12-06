@@ -17,7 +17,9 @@ if (process.env.KEYS_BUNDLE) {
   fs.mkdirSync(path.join(root, "data", "runtime"), { recursive: true });
   for (const [name, content] of Object.entries(files)) {
     const dir = name === "intent-mandate.json" ? path.join(root, "data", "runtime") : path.join(root, "keys");
-    fs.writeFileSync(path.join(dir, path.basename(name)), content);
+    // PowerShell's ConvertTo-Json may wrap Get-Content output as { value, PSPath, ... }
+    const text = typeof content === "string" ? content : typeof content?.value === "string" ? content.value : JSON.stringify(content);
+    fs.writeFileSync(path.join(dir, path.basename(name)), text);
   }
   console.log(`restored ${Object.keys(files).length} files from KEYS_BUNDLE`);
 }
