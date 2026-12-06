@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "start": "node scripts/render-start.mjs",
     "devnet:setup": "tsx scripts/devnet-setup.ts",
     "devnet:escrow-demo": "tsx scripts/escrow-demo.ts",
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",

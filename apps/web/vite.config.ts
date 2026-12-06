@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // allow temporary public tunnels (e.g. *.trycloudflare.com) for recording the demo
-    allowedHosts: [".trycloudflare.com"],
+    allowedHosts: [".trycloudflare.com", ".onrender.com"],
     proxy: {
       "/api/policy": { target: "http://localhost:4001", rewrite: strip("/api/policy") },
       "/api/agent": { target: "http://localhost:4002", rewrite: strip("/api/agent") },
