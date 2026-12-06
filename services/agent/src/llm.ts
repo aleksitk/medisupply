@@ -85,8 +85,10 @@ export class GeminiSession implements LlmSession {
           lastError = err;
           const status = (err as { status?: number }).status;
           const message = err instanceof Error ? err.message : String(err);
-          const timedOut = /timed? ?out|abort/i.test(message) || (err as { name?: string }).name === "AbortError";
-          if (status !== 429 && status !== 500 && status !== 503 && !timedOut) throw err;
+          // 504 / DEADLINE_EXCEEDED = Google's side gave up; treat like our own timeout (retry, then fallback model)
+          const timedOut =
+            status === 504 || /timed? ?out|abort|DEADLINE_EXCEEDED/i.test(message) || (err as { name?: string }).name === "AbortError";
+          if (status !== 429 && status !== 500 && status !== 502 && status !== 503 && !timedOut) throw err;
           const waitMs = 2000 * 2 ** attempt;
           const why = timedOut ? `did not answer in ${REQUEST_TIMEOUT_MS / 1000}s` : `returned ${status}`;
           console.error(`  ⏳ Gemini ${model} ${why}, retrying in ${waitMs / 1000}s…`);

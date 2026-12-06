@@ -101,7 +101,7 @@ export function buildReport(
               dataSource: f.dataSource,
               plannedOperations: forecast.plannedOperations,
               expectedUse: f.expectedUse,
-              bufferPercent: forecast.bufferPercent,
+              bufferPercent: f.bufferPercent ?? forecast.bufferPercent,
               target: f.target,
               onHand: f.onHand,
               toOrder: f.toOrder,

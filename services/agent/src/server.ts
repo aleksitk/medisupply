@@ -38,7 +38,7 @@ app.post("/chat", async (req, res) => {
     await agent.ask(message, send);
     send({ type: "done" });
   } catch (err) {
-    send({ type: "error", text: err instanceof Error ? err.message : String(err) });
+    send({ type: "error", text: friendlyError(err) });
   } finally {
     clearInterval(heartbeat);
     res.end();
@@ -81,3 +81,14 @@ app.post("/inventory/:itemKey/take", (req, res) => {
 
 const port = Number(process.env.AGENT_PORT ?? 4002);
 app.listen(port, () => console.log(`Agent server on http://localhost:${port}`));
+
+/** Turn raw Gemini/HTTP errors into one sentence the nurse can act on (details stay in the server log). */
+function friendlyError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  console.error("  ✗ agent error:", message);
+  if (/DEADLINE_EXCEEDED|504|timed? ?out|abort/i.test(message)) return "Gemini დროულად ვერ პასუხობს (ორჯერ ვცადე, სარეზერვო მოდელითაც). სცადე ხელახლა ერთ წუთში.";
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(message)) return "Gemini-ის ლიმიტი ამოიწურა. სცადე ერთ წუთში.";
+  if (/503|UNAVAILABLE|overloaded/i.test(message)) return "Gemini ახლა გადატვირთულია. სცადე ხელახლა ერთ წუთში.";
+  if (/API key|PERMISSION_DENIED|401|403/i.test(message)) return "Gemini-ის გასაღები არ მუშაობს. შეამოწმე GEMINI_API_KEY .env-ში.";
+  return `აგენტმა ვერ დაასრულა: ${message.slice(0, 200)}`;
+}

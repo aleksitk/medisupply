@@ -40,31 +40,31 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
 
   // 1. Intent Mandate: signed by the clinic and currently valid
   if (intent.guardian.publicKey !== ctx.clinicPublicKey || !verifyBody(m, intent.guardian.publicKey, intent.guardian.signature)) {
-    block.push("Intent Mandate signature is not the clinic's");
+    block.push("Intent Mandate კლინიკის ხელმოწერით არ არის");
   }
-  if (now < new Date(m.validFrom) || now > new Date(m.expiresAt)) block.push("Intent Mandate is not valid at this time");
+  if (now < new Date(m.validFrom) || now > new Date(m.expiresAt)) block.push("Intent Mandate ამ დროს არ მოქმედებს");
 
   // 2. Cart Mandate: signed by the registered supplier key, unexpired, arithmetic consistent
   const c = cart.body;
   const registered = ctx.registry[c.supplierId];
-  if (!registered) block.push(`Supplier ${c.supplierId} is not registered`);
+  if (!registered) block.push(`მომწოდებელი ${c.supplierId} რეგისტრირებული არ არის`);
   else {
     if (cart.supplier.publicKey !== registered.signingKey || !verifyBody(c, cart.supplier.publicKey, cart.supplier.signature)) {
-      block.push("Cart Mandate signature invalid or not from the registered supplier key");
+      block.push("Cart Mandate-ის ხელმოწერა არასწორია ან მომწოდებლის რეგისტრირებული გასაღებით არ არის");
     }
     if (c.supplierWallet !== registered.wallet) {
-      block.push(`Payee wallet ${c.supplierWallet} differs from the registered wallet ${registered.wallet}`);
+      block.push(`მიმღების საფულე ${c.supplierWallet} განსხვავდება რეგისტრირებულისგან (${registered.wallet})`);
     }
   }
-  if (now > new Date(c.expiresAt)) block.push("Cart Mandate expired");
+  if (now > new Date(c.expiresAt)) block.push("Cart Mandate-ს ვადა გაუვიდა");
   const sum = c.lines.reduce((s, l) => s + l.lineTotalTetri, 0);
   if (sum !== c.totalTetri || c.lines.some((l) => l.lineTotalTetri !== l.unitPriceTetri * l.quantityPacks)) {
-    block.push("Cart totals do not add up");
+    block.push("Cart Mandate-ის ჯამები არ ემთხვევა");
   }
 
   // 3. Supplier allowed and not quarantined
-  if (!m.supplierAllowlist.includes(c.supplierId)) block.push(`Supplier ${c.supplierId} is not in the mandate allowlist`);
-  if (ctx.quarantined.has(c.supplierId)) block.push(`Supplier ${c.supplierId} is quarantined`);
+  if (!m.supplierAllowlist.includes(c.supplierId)) block.push(`მომწოდებელი ${c.supplierId} mandate-ის allowlist-ში არ არის`);
+  if (ctx.quarantined.has(c.supplierId)) block.push(`მომწოდებელი ${c.supplierId} კარანტინშია`);
 
   // 4. Every line: known product, allowed category, price matches registry
   const unitsByItem: Record<string, number> = {};
@@ -72,12 +72,12 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
   for (const line of c.lines) {
     const product = ctx.products[line.sku];
     if (!product || product.supplierId !== c.supplierId) {
-      block.push(`Unknown product ${line.sku}`);
+      block.push(`უცნობი პროდუქტი ${line.sku}`);
       continue;
     }
-    if (product.category === "rx_medication") block.push(`${line.sku} is a prescription medicine — never allowed`);
-    else if (!m.allowedCategories.includes(product.category)) block.push(`Category ${product.category} not in mandate`);
-    if (line.unitPriceTetri !== product.priceTetri) block.push(`Price of ${line.sku} differs from the catalog`);
+    if (product.category === "rx_medication") block.push(`${line.sku} რეცეპტური მედიკამენტია — არასოდეს დაიშვება`);
+    else if (!m.allowedCategories.includes(product.category)) block.push(`კატეგორია ${product.category} mandate-ში არ არის`);
+    if (line.unitPriceTetri !== product.priceTetri) block.push(`${line.sku}-ის ფასი კატალოგს არ ემთხვევა`);
     unitsByItem[product.itemKey] = (unitsByItem[product.itemKey] ?? 0) + line.quantityPacks * product.unitsPerPack;
     findings.push(...scanForInjection(`catalog:${line.sku}`, product.description));
   }
@@ -94,19 +94,19 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
   if (findings.length > 0) {
     const sources = [...new Set(findings.map((f) => f.source))].join(", ");
     const patterns = [...new Set(findings.map((f) => f.patternId))].join(", ");
-    block.push(`Prompt injection detected in ${sources} (${patterns}) — supplier not trusted`);
+    block.push(`Prompt injection: ${sources} (${patterns}) — მომწოდებელი სანდო არ არის`);
   }
 
   // 6. Budget (hard limit)
   if (ctx.spentThisMonthTetri + c.totalTetri > m.monthlyBudgetTetri) {
     block.push(
-      `Monthly budget exceeded: ${(ctx.spentThisMonthTetri + c.totalTetri) / 100} > ${m.monthlyBudgetTetri / 100} GEL`,
+      `თვის ბიუჯეტი გადაჭარბდა: ${(ctx.spentThisMonthTetri + c.totalTetri) / 100} > ${m.monthlyBudgetTetri / 100} ₾`,
     );
   }
 
   // 7. Human-in-the-loop triggers
   if (c.totalTetri > m.autoApproveLimitTetri) {
-    escalate.push(`Total ${c.totalTetri / 100} GEL is above the auto-approve limit ${m.autoApproveLimitTetri / 100} GEL`);
+    escalate.push(`ჯამი ${c.totalTetri / 100} ₾ ავტომატური დადასტურების ლიმიტზე (${m.autoApproveLimitTetri / 100} ₾) მეტია`);
   }
   for (const [itemKey, units] of Object.entries(unitsByItem)) {
     const typical = ctx.monthlyUnitsByItem[itemKey];
@@ -115,11 +115,11 @@ export function evaluatePurchase(ctx: RuleContext, cart: CartMandate, justificat
     const packSize = Object.values(ctx.products).find((p) => p.itemKey === itemKey)?.unitsPerPack ?? 1;
     const threshold = Math.max(typical * m.anomalyMultiplier, typical + 2 * packSize);
     if (units > threshold) {
-      escalate.push(`${units} units of ${itemKey} is above the usual-month threshold (${threshold}; typical ${typical})`);
+      escalate.push(`${units} ერთეული (${itemKey}) ჩვეულ თვიურ ზღვარზე მეტია (ზღვარი ${threshold}, ჩვეულებრივ ${typical})`);
     }
   }
 
   if (block.length) return { decision: "block", reasons: block, findings };
   if (escalate.length) return { decision: "escalate", reasons: escalate, findings };
-  return { decision: "allow", reasons: ["Within mandate"], findings };
+  return { decision: "allow", reasons: ["mandate-ის ფარგლებშია"], findings };
 }

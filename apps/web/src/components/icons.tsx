@@ -31,6 +31,13 @@ export const Icons = {
       <circle cx="17" cy="18" r="1.8" />
     </Svg>
   ),
+  shelf: () => (
+    <Svg>
+      <path d="M4 4v16M20 4v16M4 9h16M4 15h16" />
+      <rect x="7" y="5.5" width="4" height="3.5" />
+      <rect x="13" y="11.5" width="4" height="3.5" />
+    </Svg>
+  ),
   audit: () => (
     <Svg>
       <path d="M10 13a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" />

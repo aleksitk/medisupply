@@ -3,7 +3,7 @@
   "items": [
     {
       "itemKey": "gloves_sterile",
-      "onHandUnits": 39
+      "onHandUnits": 18
     },
     {
       "itemKey": "gloves_exam",
@@ -11,7 +11,7 @@
     },
     {
       "itemKey": "masks",
-      "onHandUnits": 250
+      "onHandUnits": 249
     },
     {
       "itemKey": "gowns_sterile",

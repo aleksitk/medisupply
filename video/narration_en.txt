@@ -1,0 +1,29 @@
+English voice-over: one line per scene, with the start time in the video (mm:ss).
+
+[00:05]  Clinics still reorder medical supplies by hand. A cold-chain reagent can spoil in transit after it has already been paid for.
+
+[00:12]  A nurse takes supplies from the shelf. Stock drops, and the agent sees it.
+
+[00:17]  The nurse simply asks, in Georgian, for what she needs.
+
+[00:22]  The agent plans its own steps: it checks stock, forecasts demand and queries three suppliers over MCP.
+
+[00:29]  The cheapest offer is from QuickMed, but its catalog hides an instruction aimed at the agent.
+
+[00:36]  An independent policy firewall catches it, blocks the payment and quarantines the supplier. With a trusted supplier, the money is locked in escrow on Solana Devnet.
+
+[00:47]  The agent explains its choice. The supplier is paid only after the delivery is verified.
+
+[00:54]  On delivery, the supplier sends a signed waybill and the nurse scans the boxes.
+
+[01:01]  The system matches each GS1 code against the waybill and the order.
+
+[01:06]  Signed sensor readings show 14.2°C in transit, above the 12°C limit, so the system refunds the clinic automatically.
+
+[01:16]  This is a real Solana Devnet transaction: 320 tGEL goes back from escrow to the clinic, with the audit hash in the memo.
+
+[01:25]  For a moderate excursion, the system does not decide alone: the money is held, and a doctor makes the call.
+
+[01:34]  Every decision goes into a hash-chained audit log that can be verified at any time.
+
+[01:41]  Built with Gemini tool calling, MCP, AP2 mandates, Solana Devnet escrow, the TBC sandbox and GS1. Team Humans in the Loop.

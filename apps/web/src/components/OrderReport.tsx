@@ -52,15 +52,15 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
         <strong>{report.supplierName}</strong>
         {report.requiresColdChain && <Tag tone="cold">მაცივრიანი ტრანსპორტი, 2–8°C</Tag>}
         {status && <Status status={status as OrderStatus} />}
-        <span className="report-total num">{n(report.totalGel)} ₾</span>
+        <span className="report-total mono">{n(report.totalGel)} ₾</span>
       </div>
-      <table className="report-table">
+      <table className="table compact">
         <thead>
           <tr>
             <th>პროდუქტი</th>
-            <th>რაოდენობა</th>
-            <th>შეფუთვის ფასი</th>
-            <th>ჯამი</th>
+            <th className="r">რაოდენობა</th>
+            <th className="r">შეფ. ფასი</th>
+            <th className="r">ჯამი</th>
             <th>ვარგისია</th>
           </tr>
         </thead>
@@ -70,14 +70,17 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
             return (
               <tr key={l.sku}>
                 <td title={`${l.sku}, ${l.pack}`}>{l.nameKa}</td>
-                <td>
-                  {l.quantityPacks} შეფ. <span className="muted">({n(l.totalUnits, 0)} {u})</span>
+                <td className="r">
+                  <span className="mono">{l.quantityPacks}</span> შეფ.{" "}
+                  <span className="muted">
+                    (<span className="mono">{n(l.totalUnits, 0)}</span> {u})
+                  </span>
                 </td>
-                <td>{n(l.packPriceGel)} ₾</td>
-                <td>
+                <td className="r mono">{n(l.packPriceGel)} ₾</td>
+                <td className="r mono">
                   <strong>{n(l.lineTotalGel)} ₾</strong>
                 </td>
-                <td className={l.shelfLifeMonths < 12 ? "warn-text" : ""}>{l.expiryDate}</td>
+                <td className={l.shelfLifeMonths < 12 ? "mono t-warn" : "mono"}>{l.expiryDate}</td>
               </tr>
             );
           })}
@@ -93,7 +96,7 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
             return (
               <li key={l.sku}>
                 <b>{l.nameKa}</b>
-                <div className="formula">
+                <div className="formula tnum">
                   <small>
                     {l.sku}, {l.pack}; {n(l.unitPriceGel)} ₾/{u}; მიწოდება {l.deliveryDays} დღეში; ვარგისია ~{l.shelfLifeMonths} თვე
                     {l.coldChain ? "; 2–8°C" : ""}
@@ -118,7 +121,7 @@ export function OrderReport({ report, status }: { report: Report; status?: strin
                     {n(c.packsNeeded * l.unitsPerPack - c.toOrder, 0)})
                   </span>
                   {c.deviationPacks !== 0 && (
-                    <span className="warn-text">
+                    <span className="t-warn">
                       შეკვეთილია {l.quantityPacks} შეფ. — პროგნოზისგან {c.deviationPacks > 0 ? "+" : ""}
                       {c.deviationPacks} შეფ.
                     </span>

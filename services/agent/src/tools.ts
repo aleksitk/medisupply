@@ -6,7 +6,7 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { CartMandate, tetriToGel } from "@medisupply/shared";
 import { callJson, connectSupplier } from "@medisupply/suppliers/src/client.ts";
 import { SUPPLIER_IDS, type SupplierId } from "@medisupply/suppliers/src/catalog.ts";
-import { forecastDemand, loadInventory, loadNorms, type ForecastLine } from "./forecast.ts";
+import { clampBuffer, forecastDemand, loadInventory, loadNorms, type BufferSettings, type ForecastLine } from "./forecast.ts";
 import { buildReport, type OfferInfo, type OrderReport } from "./report.ts";
 import type { ToolSpec } from "./llm.ts";
 
@@ -28,6 +28,19 @@ export const TOOL_SPECS: ToolSpec[] = [
       properties: {
         plannedOperations: { type: "integer", description: "Operations planned next month (default: clinic plan)" },
         itemKeys: { type: "array", items: { type: "string" }, description: "Limit to these items (default: all)" },
+        bufferPercent: {
+          type: "integer",
+          description: "Reserve % for ALL items, only when the nurse asks to change it (clinic default otherwise). 0–50. Remembered for this conversation.",
+        },
+        itemBuffers: {
+          type: "array",
+          description: "Reserve % for specific items, only when the nurse asks (e.g. gloves 20%). 0–50. Remembered for this conversation.",
+          items: {
+            type: "object",
+            properties: { itemKey: { type: "string" }, percent: { type: "integer" } },
+            required: ["itemKey", "percent"],
+          },
+        },
       },
     },
   },
@@ -107,6 +120,8 @@ export class ToolBox {
   private offers = new Map<string, OfferInfo>();
   private forecast: { plannedOperations: number; bufferPercent: number; lines: Map<string, ForecastLine> } | null = null;
   private reports = new Map<string, OrderReport>();
+  /** Reserve % the nurse changed in this conversation (overrides clinic.json) */
+  private buffers: BufferSettings = { byItem: {} };
   /** Every tool call and result, for the UI and debugging */
   readonly log: Array<{ tool: string; args: unknown; result: unknown }> = [];
 
@@ -139,14 +154,22 @@ export class ToolBox {
       }
 
       case "forecast_demand": {
+        if (typeof args.bufferPercent === "number") this.buffers.all = clampBuffer(args.bufferPercent);
+        const changed: Record<string, number> = {};
+        if (Array.isArray(args.itemBuffers)) {
+          for (const b of args.itemBuffers as Array<{ itemKey?: unknown; percent?: unknown }>) {
+            if (typeof b?.itemKey === "string" && typeof b.percent === "number") changed[b.itemKey] = this.buffers.byItem[b.itemKey] = clampBuffer(b.percent);
+          }
+        }
         const f = forecastDemand({
           plannedOperations: typeof args.plannedOperations === "number" ? args.plannedOperations : undefined,
           itemKeys: Array.isArray(args.itemKeys) ? (args.itemKeys as string[]) : undefined,
+          buffers: this.buffers,
         });
         const lines = new Map(this.forecast?.plannedOperations === f.plannedOperations ? this.forecast.lines : []);
         for (const l of f.lines) lines.set(l.itemKey, l);
         this.forecast = { plannedOperations: f.plannedOperations, bufferPercent: f.bufferPercent, lines };
-        return f;
+        return { ...f, reserveOverrides: { all: this.buffers.all ?? null, byItem: this.buffers.byItem, changedNow: changed, limits: "0–50%" } };
       }
 
       case "search_suppliers": {
@@ -203,7 +226,7 @@ export class ToolBox {
           .map((l) => this.offers.get(l.sku)?.itemKey)
           .filter((k): k is string => !!k && !this.forecast?.lines.has(k));
         if (missing.length) {
-          const f = forecastDemand({ plannedOperations: this.forecast?.plannedOperations, itemKeys: missing });
+          const f = forecastDemand({ plannedOperations: this.forecast?.plannedOperations, itemKeys: missing, buffers: this.buffers });
           const lines = new Map(this.forecast?.lines ?? []);
           for (const l of f.lines) lines.set(l.itemKey, l);
           this.forecast = { plannedOperations: f.plannedOperations, bufferPercent: f.bufferPercent, lines };

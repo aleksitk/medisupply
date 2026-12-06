@@ -1,7 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/noto-sans-georgian";
+import "@fontsource-variable/jetbrains-mono";
 import { App } from "./App.tsx";
 import "./styles.css";
 

@@ -3,7 +3,8 @@
  * The LLM only explains the result to the nurse in Georgian.
  *
  *   expected  = perOperation × plannedOperations
- *   target    = expected × (1 + buffer%)          buffer covers damaged packs / unplanned use
+ *   target    = expected × (1 + buffer%)          buffer covers damaged packs / unplanned use;
+ *                                                  default from clinic.json, the nurse can change it (all items or per item)
  *   toOrder   = max(0, target − onHand)
  *   urgent    = onHand < safetyStockDays of usage
  */
@@ -51,24 +52,33 @@ export type ForecastLine = {
   onHand: number;
   expectedUse: number;
   target: number;
+  bufferPercent: number;
   toOrder: number;
   daysOfStockLeft: number;
   urgent: boolean;
   dataSource: string;
 };
 
-export function forecastDemand(args: { plannedOperations?: number; itemKeys?: string[] } = {}) {
+/** Reserve limits: below 0 makes no sense, above 50% is no longer a reserve but a different plan. */
+export const MIN_BUFFER = 0;
+export const MAX_BUFFER = 50;
+export const clampBuffer = (v: number) => Math.min(MAX_BUFFER, Math.max(MIN_BUFFER, Math.round(v)));
+
+export type BufferSettings = { all?: number; byItem: Record<string, number> };
+
+export function forecastDemand(args: { plannedOperations?: number; itemKeys?: string[]; buffers?: BufferSettings } = {}) {
   const clinic = loadClinic();
   const planned = args.plannedOperations ?? clinic.operations.plannedNextMonth;
   const inventory = loadInventory();
-  const buffer = clinic.policy.bufferPercent / 100;
+  const defaultBuffer = args.buffers?.all ?? clinic.policy.bufferPercent;
 
   const lines: ForecastLine[] = loadNorms()
     .filter((n) => !args.itemKeys?.length || args.itemKeys.includes(n.itemKey))
     .map((n) => {
       const onHand = inventory[n.itemKey] ?? 0;
       const expectedUse = Math.ceil(n.perOperation * planned);
-      const target = Math.ceil(expectedUse * (1 + buffer));
+      const bufferPercent = args.buffers?.byItem[n.itemKey] ?? defaultBuffer;
+      const target = Math.ceil(expectedUse * (1 + bufferPercent / 100));
       const dailyUse = n.perMonthAverage / 30;
       const daysOfStockLeft = dailyUse > 0 ? Math.floor(onHand / dailyUse) : Infinity;
       return {
@@ -81,6 +91,7 @@ export function forecastDemand(args: { plannedOperations?: number; itemKeys?: st
         onHand,
         expectedUse,
         target,
+        bufferPercent,
         toOrder: Math.max(0, target - onHand),
         daysOfStockLeft,
         urgent: daysOfStockLeft < clinic.policy.safetyStockDays,
@@ -91,7 +102,8 @@ export function forecastDemand(args: { plannedOperations?: number; itemKeys?: st
   return {
     plannedOperations: planned,
     typicalOperations: clinic.operations.perMonthAverage,
-    bufferPercent: clinic.policy.bufferPercent,
+    bufferPercent: defaultBuffer,
+    clinicDefaultBufferPercent: clinic.policy.bufferPercent,
     safetyStockDays: clinic.policy.safetyStockDays,
     lines,
   };

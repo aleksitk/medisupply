@@ -1,99 +1,95 @@
 import { useCallback, useState } from "react";
-import { api, type Budget, type Order } from "./api.ts";
+import { api, type Budget, type Order, type ShelfItem } from "./api.ts";
 import { usePoll } from "./usePoll.ts";
 import { NurseChat } from "./components/NurseChat.tsx";
-import { Approvals, Orders, AuditLog } from "./components/AdminPanel.tsx";
+import { CommandCenter } from "./components/AdminPanel.tsx";
 import { CourierSim } from "./components/CourierSim.tsx";
+import { Shelf, WATCH_DAYS } from "./components/Shelf.tsx";
 import { Icons } from "./components/icons.tsx";
 
-type Page = "chat" | "approvals" | "orders" | "delivery" | "audit";
+type Page = "procure" | "shelf" | "delivery" | "control";
 
 const NAV: Array<{ id: Page; label: string; icon: keyof typeof Icons }> = [
-  { id: "chat", label: "მარაგის შევსება", icon: "chat" },
-  { id: "approvals", label: "დასადასტურებელი", icon: "approve" },
-  { id: "orders", label: "შეკვეთები", icon: "orders" },
-  { id: "delivery", label: "მიწოდების მიღება", icon: "delivery" },
-  { id: "audit", label: "აუდიტი", icon: "audit" },
+  { id: "procure", label: "შესყიდვა", icon: "chat" },
+  { id: "shelf", label: "თარო", icon: "shelf" },
+  { id: "delivery", label: "მიწოდება", icon: "delivery" },
+  { id: "control", label: "მართვა და აუდიტი", icon: "approve" },
 ];
 
-const TITLES: Record<Page, { title: string; lead: string }> = {
-  chat: { title: "მარაგის შევსება", lead: "დაწერე, რა გჭირდება. დანარჩენს აგენტი გააკეთებს." },
-  approvals: { title: "დასადასტურებელი", lead: "ლიმიტზე დიდი ან უჩვეულო შეკვეთები, და მიწოდებები, რომლებზეც ადამიანმა უნდა გადაწყვიტოს." },
-  orders: { title: "შეკვეთები", lead: "მომწოდებელი თანხას შემოწმებული მიწოდების შემდეგ იღებს." },
-  delivery: { title: "მიწოდების მიღება", lead: "დაადასტურე მიღება. სისტემა თვითონ გადაწყვეტს, გადაიხადოს თუ დააბრუნოს." },
-  audit: { title: "აუდიტი", lead: "ყველა გადაწყვეტილება, შეუცვლელად ჩაწერილი." },
-};
-
 export function App() {
-  const [page, setPage] = useState<Page>("chat");
-  const [collapsed, setCollapsed] = useState(false);
+  const [page, setPage] = useState<Page>("procure");
   const loadBudget = useCallback(() => api.budget(), []);
   const loadOrders = useCallback(() => api.orders(), []);
   const [budget] = usePoll<Budget>(loadBudget, 8000);
   const [orders] = usePoll<Order[]>(loadOrders, 5000);
+  const loadShelf = useCallback(() => api.shelf(), []);
+  const [shelf] = usePoll<ShelfItem[]>(loadShelf, 10000);
   const counts: Partial<Record<Page, number>> = {
-    approvals: orders?.filter((o) => o.status === "awaiting_approval" || o.status === "disputed").length ?? 0,
-    orders: orders?.filter((o) => o.status === "awaiting_payment").length ?? 0,
+    control: orders?.filter((o) => o.status === "awaiting_approval" || o.status === "disputed" || o.status === "awaiting_payment").length ?? 0,
     delivery: orders?.filter((o) => o.status === "escrow_locked").length ?? 0,
+    shelf: shelf?.filter((i) => i.daysLeft < WATCH_DAYS).length ?? 0,
   };
-  const t = TITLES[page];
 
   return (
-    <div className={collapsed ? "shell collapsed" : "shell"}>
-      <aside className="sidebar">
+    <div className="app">
+      <header className="topbar">
         <div className="brand">
-          <span className="mark" aria-hidden />
-          <div className="hide-collapsed">
-            <strong>MediSupply</strong>
-            <span>ქირურგიული განყოფილება</span>
-          </div>
+          <span className="brand-mark" aria-hidden />
+          <span className="brand-name">MediSupply</span>
+          <span className="brand-unit">ქირურგიული განყოფილება</span>
         </div>
-        <nav>
-          {NAV.map((i) => {
-            const Icon = Icons[i.icon];
+        <nav className="nav" aria-label="ეკრანები">
+          {NAV.map((n) => {
+            const Icon = Icons[n.icon];
             return (
-              <button
-                key={i.id}
-                className={page === i.id ? "nav-item current" : "nav-item"}
-                onClick={() => setPage(i.id)}
-                title={collapsed ? i.label : undefined}
-                aria-label={i.label}
-              >
+              <button key={n.id} className={page === n.id ? "nav-tab on" : "nav-tab"} aria-current={page === n.id ? "page" : undefined} aria-label={n.label} onClick={() => setPage(n.id)}>
                 <Icon />
-                <span className="hide-collapsed">{i.label}</span>
-                {!!counts[i.id] && <span className="count">{counts[i.id]}</span>}
+                <span>{n.label}</span>
+                {!!counts[n.id] && <span className="nav-count mono">{counts[n.id]}</span>}
               </button>
             );
           })}
         </nav>
-        {budget && (
-          <div className="side-budget hide-collapsed">
-            <p>დარჩენილი ბიუჯეტი</p>
-            <strong className="num">{budget.remainingBudgetGel.toLocaleString("ka-GE")} ₾</strong>
-            <div className="bar">
-              <div style={{ width: `${Math.max(0, (budget.remainingBudgetGel / budget.monthlyBudgetGel) * 100)}%` }} />
-            </div>
-            <span>{budget.monthlyBudgetGel.toLocaleString("ka-GE")} ₾-დან, Devnet</span>
-          </div>
-        )}
-        <button className="collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "მენიუს გაშლა" : "მენიუს ჩაკეცვა"}>
-          {collapsed ? <Icons.expand /> : <Icons.collapse />}
-          <span className="hide-collapsed">ჩაკეცვა</span>
-        </button>
-      </aside>
+        <div className="topbar-meta">
+          {budget && (
+            <span className="meta-budget" title="დარჩენილი თვის ბიუჯეტი">
+              <span className="meta-label">ბიუჯეტი</span>
+              <span className="mono">
+                {budget.remainingBudgetGel.toLocaleString("ka-GE")} / {budget.monthlyBudgetGel.toLocaleString("ka-GE")} ₾
+              </span>
+            </span>
+          )}
+          <span className="badge neutral mono">Solana Devnet</span>
+        </div>
+      </header>
 
-      <main className="content">
-        <header className="page-head">
-          <h1>{t.title}</h1>
-          <p>{t.lead}</p>
-        </header>
-        <div hidden={page !== "chat"}>
+      <main className="main">
+        <div hidden={page !== "procure"} className="screen">
           <NurseChat />
         </div>
-        {page === "approvals" && <Approvals />}
-        {page === "orders" && <Orders budget={budget} />}
-        {page === "audit" && <AuditLog />}
-        {page === "delivery" && <CourierSim />}
+        {page === "control" && (
+          <div className="screen">
+            <CommandCenter budget={budget} />
+          </div>
+        )}
+        {page === "shelf" && (
+          <div className="screen">
+            <Shelf />
+          </div>
+        )}
+        {page === "delivery" && (
+          <div className="screen">
+            <div className="page">
+              <div className="screen-head">
+                <div>
+                  <h1>მიწოდება</h1>
+                  <p className="muted">ზედნადები, ყუთების სკანირება და ტემპერატურა გზაში. სისტემა თვითონ წყვეტს, გადაიხადოს თუ დააბრუნოს.</p>
+                </div>
+              </div>
+              <CourierSim />
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

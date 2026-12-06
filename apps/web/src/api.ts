@@ -179,3 +179,21 @@ export const SUPPLIER_KA: Record<string, string> = {
   "supplier-b": "BioLab Supply",
   "supplier-c": "QuickMed",
 };
+
+/** Product name for a SKU, from the order's deterministic report (falls back to the SKU itself). */
+export function productName(order: Pick<Order, "report"> | null | undefined, sku: string): string {
+  return order?.report?.lines.find((l) => l.sku === sku)?.nameKa ?? sku;
+}
+
+/** Short human title for an order: its products, not its id. */
+export function orderTitle(order: Order): string {
+  const names = order.cart.body.lines.map((l) => productName(order, l.sku));
+  return names.length > 2 ? `${names.slice(0, 2).join(", ")} და კიდევ ${names.length - 2}` : names.join(", ");
+}
+
+/** Replace SKUs inside server reason texts with product names. */
+export function withNames(order: Pick<Order, "report"> | null | undefined, text: string): string {
+  let out = text;
+  for (const l of order?.report?.lines ?? []) out = out.split(l.sku).join(l.nameKa);
+  return out;
+}

@@ -274,7 +274,7 @@ app.post(
   asyncRoute(async (req, res) => {
     const { approve, approver } = z.object({ approve: z.boolean(), approver: z.string().min(1) }).parse(req.body);
     const order = store.get(req.params.id!);
-    if (!order || order.status !== "awaiting_approval") return res.status(409).json({ error: "Order is not awaiting approval" });
+    if (!order || order.status !== "awaiting_approval") return res.status(409).json({ error: "შეკვეთა დასტურს არ ელოდება" });
 
     audit.append({
       actor: "guardian",
@@ -307,7 +307,7 @@ async function settleOrder(order: PolicyOrder, releaseTetri: number, refundTetri
     action: "settlement_decided",
     orderId: order.id,
     decision: refundTetri > 0 ? "block" : "allow",
-    reason: `${reason} — release ${releaseTetri / 100} GEL, refund ${refundTetri / 100} GEL`,
+    reason: `${reason} — მომწოდებელს ${releaseTetri / 100} ₾, კლინიკას ${refundTetri / 100} ₾`,
     input: evidenceHash ?? null,
   });
   const tx = await settleEscrow(escrow, {
@@ -335,7 +335,7 @@ async function settleOrderTbc(order: PolicyOrder, releaseTetri: number, refundTe
     action: "settlement_decided",
     orderId: order.id,
     decision: refundTetri > 0 ? "block" : "allow",
-    reason: `${reason} — release ${releaseTetri / 100} GEL, refund ${refundTetri / 100} GEL`,
+    reason: `${reason} — მომწოდებელს ${releaseTetri / 100} ₾, კლინიკას ${refundTetri / 100} ₾`,
     input: evidenceHash ?? null,
   });
   const p = releaseTetri > 0 ? await tbc.complete(order.tbc.payId, releaseTetri / 100) : await tbc.cancel(order.tbc.payId);
@@ -344,7 +344,7 @@ async function settleOrderTbc(order: PolicyOrder, releaseTetri: number, refundTe
     action: releaseTetri > 0 ? "tbc_completed" : "tbc_cancelled",
     orderId: order.id,
     decision: "info",
-    reason: `${p.payId} → ${p.status}${releaseTetri > 0 && refundTetri > 0 ? ` (${refundTetri / 100} GEL returned to card)` : ""}`,
+    reason: `${p.payId} → ${p.status}${releaseTetri > 0 && refundTetri > 0 ? ` (${refundTetri / 100} ₾ დაბრუნდა ბარათზე)` : ""}`,
   });
   return store.update(order.id, {
     status: refundTetri > 0 ? "refunded" : "released",
@@ -368,10 +368,10 @@ app.post(
       .parse(req.body);
     const order = store.get(req.params.id!);
     if (!order || (!order.escrowAccount && !order.tbc) || !["escrow_locked", "delivered", "disputed"].includes(order.status)) {
-      return res.status(409).json({ error: "Order has no open escrow" });
+      return res.status(409).json({ error: "შეკვეთას ღია escrow არ აქვს" });
     }
     if (releaseTetri + refundTetri !== order.amountTetri) {
-      return res.status(400).json({ error: `Release + refund must equal the order amount (${order.amountTetri / 100} GEL)` });
+      return res.status(400).json({ error: `გადახდა + დაბრუნება შეკვეთის თანხას უნდა უდრიდეს (${order.amountTetri / 100} ₾)` });
     }
     audit.append({
       actor: "guardian",
@@ -380,7 +380,7 @@ app.post(
       decision: refundTetri > 0 ? "block" : "allow",
       reason: `${approver}: ${reason}`,
     });
-    res.json(view(await settleOrder(order, releaseTetri, refundTetri, `manual (${approver}): ${reason}`)));
+    res.json(view(await settleOrder(order, releaseTetri, refundTetri, `ხელით (${approver}): ${reason}`)));
   }),
 );
 
@@ -398,14 +398,14 @@ app.post(
     const { advice } = z.object({ advice: DespatchAdvice }).parse(req.body);
     const order = store.get(req.params.id!);
     if (!order || !["awaiting_payment", "escrow_locked", "disputed"].includes(order.status)) {
-      return res.status(409).json({ error: "Order is not awaiting delivery" });
+      return res.status(409).json({ error: "შეკვეთა მიწოდებას არ ელოდება" });
     }
     const registered = registry[order.cart.body.supplierId];
     const signedOk =
       !!registered && advice.supplier.publicKey === registered.signingKey && verifyBody(advice.body, advice.supplier.publicKey, advice.supplier.signature);
     if (!signedOk || advice.body.orderId !== order.id || advice.body.supplierId !== order.cart.body.supplierId) {
-      audit.append({ actor: "supplier", action: "despatch_advice_rejected", orderId: order.id, decision: "block", reason: "Signature or order/supplier mismatch" });
-      return res.status(400).json({ error: "Despatch advice is not signed by this order's supplier" });
+      audit.append({ actor: "supplier", action: "despatch_advice_rejected", orderId: order.id, decision: "block", reason: "ხელმოწერა ან შეკვეთა/მომწოდებელი არ ემთხვევა" });
+      return res.status(400).json({ error: "ზედნადები ამ შეკვეთის მომწოდებლის ხელმოწერით არ არის" });
     }
     const declared = order.cart.body.lines.map((l) => `${l.sku} ${advice.body.packs.filter((p) => p.sku === l.sku).length}/${l.quantityPacks}`);
     const short = order.cart.body.lines.some((l) => advice.body.packs.filter((p) => p.sku === l.sku).length < l.quantityPacks);
@@ -439,7 +439,7 @@ app.post(
     const order = store.get(req.params.id!);
     // "disputed" = held for missing/untrusted evidence; new evidence may be submitted again
     if (!order || !["escrow_locked", "disputed"].includes(order.status)) {
-      return res.status(409).json({ error: "Order is not awaiting delivery" });
+      return res.status(409).json({ error: "შეკვეთა მიწოდებას არ ელოდება" });
     }
 
     audit.append({
@@ -586,7 +586,7 @@ app.post("/tbc-mock/checkout/:payId", express.urlencoded({ extended: false }), a
 /** Evidence pack (for disputes and the admin UI). */
 app.get("/orders/:id/evidence", (req, res) => {
   const file = path.join(DISPUTES_DIR, `${req.params.id}.json`);
-  if (!fs.existsSync(file)) return res.status(404).json({ error: "No evidence yet" });
+  if (!fs.existsSync(file)) return res.status(404).json({ error: "მტკიცებულება ჯერ არ არის" });
   res.type("application/json").send(fs.readFileSync(file, "utf8"));
 });
 

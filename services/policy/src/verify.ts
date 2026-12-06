@@ -80,7 +80,7 @@ export function checkColdChain(
     notes: [],
   };
   if (!log || log.readings.length < 2) {
-    result.problems.push(`No sensor log for a ${range.minC}–${range.maxC}°C shipment`);
+    result.problems.push(`${range.minC}–${range.maxC}°C ტვირთს სენსორის ჩანაწერი არ აქვს`);
     return result;
   }
   const bad = log.readings.filter(
@@ -88,7 +88,7 @@ export function checkColdChain(
   );
   result.signaturesValid = bad.length === 0;
   if (bad.length) {
-    result.problems.push(`${bad.length}/${log.readings.length} sensor readings are not signed by the registered sensor — rejected as evidence`);
+    result.problems.push(`${bad.length}/${log.readings.length} ჩანაწერი რეგისტრირებული სენსორით არ არის ხელმოწერილი — მტკიცებულებად არ მიიღება`);
     return result;
   }
 
@@ -108,20 +108,20 @@ export function checkColdChain(
     result.zone = "reject";
     result.problems.push(
       result.maxTemperatureC > range.hardMaxC
-        ? `Reached ${result.maxTemperatureC}°C — above the hard limit ${range.hardMaxC}°C`
-        : `Dropped to ${result.minTemperatureC}°C — below the hard limit ${range.hardMinC}°C (freezing risk)`,
+        ? `ტემპერატურამ ${result.maxTemperatureC}°C-ს მიაღწია — ზღვარი ${range.hardMaxC}°C-ია`
+        : `ტემპერატურა ${result.minTemperatureC}°C-მდე დაეცა — ზღვარი ${range.hardMinC}°C-ია (გაყინვის რისკი)`,
     );
   } else if (result.breachMinutes > range.reviewMinutes) {
     result.zone = "reject";
-    result.problems.push(`Outside ${span} for ${result.breachMinutes} min — more than ${range.reviewMinutes} min allowed`);
+    result.problems.push(`${result.breachMinutes} წუთი ${span}-ს გარეთ — დასაშვებია მაქსიმუმ ${range.reviewMinutes} წუთი`);
   } else if (result.breachMinutes > range.okMinutes) {
     result.zone = "review";
     result.problems.push(
-      `Outside ${span} for ${result.breachMinutes} min (max ${result.maxTemperatureC}°C) — between ${range.okMinutes} and ${range.reviewMinutes} min, a pharmacist/doctor must decide`,
+      `${result.breachMinutes} წუთი ${span}-ს გარეთ (მაქს. ${result.maxTemperatureC}°C) — ${range.okMinutes}–${range.reviewMinutes} წუთის შუალედშია, ექიმმა ან ფარმაცევტმა უნდა გადაწყვიტოს`,
     );
   } else {
     result.zone = "ok";
-    if (result.breachMinutes > 0) result.notes.push(`Short excursion: ${result.breachMinutes} min outside ${span} (≤ ${range.okMinutes} min tolerated)`);
+    if (result.breachMinutes > 0) result.notes.push(`მოკლე გადახრა: ${result.breachMinutes} წუთი ${span}-ს გარეთ (დასაშვებია ${range.okMinutes} წუთამდე)`);
   }
   return result;
 }
@@ -216,17 +216,17 @@ export function checkReceiving(
 
   for (const l of out.lines) {
     if (l.declaredPacks !== null && l.declaredPacks < l.expectedPacks)
-      out.problems.push(`${l.sku}: waybill declares ${l.declaredPacks} of ${l.expectedPacks} ordered packs`);
+      out.problems.push(`${l.sku}: ზედნადებში ${l.declaredPacks} შეფუთვაა, შეკვეთილი იყო ${l.expectedPacks}`);
     const missing = l.expectedPacks - Math.min(l.scannedPacks, l.expectedPacks);
-    if (missing > 0) out.problems.push(`${l.sku}: ${missing} of ${l.expectedPacks} packs not received`);
-    if (l.shortExpiryPacks) out.problems.push(`${l.sku}: ${l.shortExpiryPacks} pack(s) expire in < ${MIN_SHELF_LIFE_DAYS} days`);
-    if (l.notOnWaybillPacks) out.problems.push(`${l.sku}: ${l.notOnWaybillPacks} pack(s) not on the supplier's signed waybill`);
-    if (l.scannedPacks > l.expectedPacks) out.notes.push(`${l.sku}: ${l.scannedPacks - l.expectedPacks} extra pack(s) received — not paid, return to supplier`);
+    if (missing > 0) out.problems.push(`${l.sku}: ${l.expectedPacks}-დან ${missing} შეფუთვა არ ჩამოვიდა`);
+    if (l.shortExpiryPacks) out.problems.push(`${l.sku}: ${l.shortExpiryPacks} შეფუთვას ვადა ${MIN_SHELF_LIFE_DAYS} დღეზე ადრე გასდის`);
+    if (l.notOnWaybillPacks) out.problems.push(`${l.sku}: ${l.notOnWaybillPacks} შეფუთვა მომწოდებლის ხელმოწერილ ზედნადებში არ არის`);
+    if (l.scannedPacks > l.expectedPacks) out.notes.push(`${l.sku}: ${l.scannedPacks - l.expectedPacks} ზედმეტი შეფუთვა — არ გადაიხდება, უბრუნდება მომწოდებელს`);
   }
-  if (out.unexpected.length) out.problems.push(`${out.unexpected.length} pack(s) of a product that was not ordered — not paid, return to supplier`);
-  if (out.duplicates) out.notes.push(`${out.duplicates} duplicate scan(s) ignored`);
-  if (out.unreadable) out.notes.push(`${out.unreadable} code(s) could not be read`);
-  if (!advice) out.notes.push("No supplier waybill — matched by GTIN only");
+  if (out.unexpected.length) out.problems.push(`${out.unexpected.length} შეფუთვა შეუკვეთავი პროდუქტია — არ გადაიხდება, უბრუნდება მომწოდებელს`);
+  if (out.duplicates) out.notes.push(`${out.duplicates} განმეორებითი სკანირება გამოტოვდა`);
+  if (out.unreadable) out.notes.push(`${out.unreadable} კოდი ვერ წაიკითხა`);
+  if (!advice) out.notes.push("მომწოდებლის ზედნადები არ არის — შედარდა მხოლოდ GTIN-ით");
   return out;
 }
 
@@ -250,11 +250,11 @@ export function computeSettlement(
 
   // Missing or untrusted evidence → do not pay, do not refund: hold for a human.
   if (coldChain && coldChain.zone === "invalid") {
-    return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: [...coldChain.problems, "Escrow held — human review needed"] };
+    return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: [...coldChain.problems, "თანხა შეჩერებულია — საჭიროა ადამიანის განხილვა"] };
   }
   // A moderate excursion is a clinical judgement, not a rule: hold and let a pharmacist/doctor decide.
   if (coldChain && coldChain.zone === "review") {
-    return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: [...coldChain.problems, "Escrow held — clinical review needed"] };
+    return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: [...coldChain.problems, "თანხა შეჩერებულია — საჭიროა ექიმის ან ფარმაცევტის შეფასება"] };
   }
   const refundBySku: Record<string, number> = {};
   const refund = (sku: string, tetri: number, why: string) => {
@@ -267,12 +267,12 @@ export function computeSettlement(
   // With scanned packs the count/product/expiry is known; a photo then only documents damage.
   const needsPhoto = !receiving && lines.some((l) => !breached(l.sku));
   if (needsPhoto && !vision) {
-    return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: ["No usable delivery photo check — escrow held for human review"] };
+    return { hold: true, releaseTetri: 0, refundTetri: 0, reasons: ["მიწოდების ფოტო ვერ შემოწმდა — თანხა შეჩერებულია ადამიანის განხილვამდე"] };
   }
 
   for (const line of lines) {
     if (breached(line.sku)) {
-      refund(line.sku, line.lineTotalTetri, `${line.sku}: cold-chain breach — ${coldChain!.problems.join("; ")} — product unusable, full refund`);
+      refund(line.sku, line.lineTotalTetri, `${line.sku}: ცივი ჯაჭვი დაირღვა — ${coldChain!.problems.join("; ")} — პროდუქტი გამოუსადეგარია, თანხა სრულად ბრუნდება`);
       continue;
     }
     if (receiving) {
@@ -280,55 +280,55 @@ export function computeSettlement(
       const notAccepted = line.quantityPacks - Math.min(r.acceptedPacks, line.quantityPacks);
       const damaged = vision?.lines.find((l) => l.sku === line.sku)?.packagingDamaged;
       if (damaged) {
-        refund(line.sku, line.lineTotalTetri, `${line.sku}: damaged packaging on the delivery photo — sterility not guaranteed`);
+        refund(line.sku, line.lineTotalTetri, `${line.sku}: ფოტოზე შეფუთვა დაზიანებულია — სტერილობა გარანტირებული არ არის`);
       } else if (notAccepted > 0) {
         const why = [
-          r.expectedPacks - Math.min(r.scannedPacks, r.expectedPacks) > 0 && `${r.expectedPacks - Math.min(r.scannedPacks, r.expectedPacks)} not received`,
-          r.shortExpiryPacks > 0 && `${r.shortExpiryPacks} short expiry`,
-          r.notOnWaybillPacks > 0 && `${r.notOnWaybillPacks} not on waybill`,
+          r.expectedPacks - Math.min(r.scannedPacks, r.expectedPacks) > 0 && `${r.expectedPacks - Math.min(r.scannedPacks, r.expectedPacks)} არ ჩამოვიდა`,
+          r.shortExpiryPacks > 0 && `${r.shortExpiryPacks} მოკლე ვადით`,
+          r.notOnWaybillPacks > 0 && `${r.notOnWaybillPacks} ზედნადებში არ არის`,
         ]
           .filter(Boolean)
           .join(", ");
-        refund(line.sku, notAccepted * line.unitPriceTetri, `${line.sku}: ${notAccepted} of ${line.quantityPacks} packs not accepted (${why})`);
+        refund(line.sku, notAccepted * line.unitPriceTetri, `${line.sku}: ${line.quantityPacks}-დან ${notAccepted} შეფუთვა არ მიიღეს (${why})`);
       }
       continue;
     }
     if (!vision) continue;
     const seen = vision.lines.find((l) => l.sku === line.sku);
     if (!seen) {
-      refund(line.sku, line.lineTotalTetri, `${line.sku}: not visible in the delivery photo`);
+      refund(line.sku, line.lineTotalTetri, `${line.sku}: მიწოდების ფოტოზე არ ჩანს`);
       continue;
     }
     if (!seen.productMatches) {
-      refund(line.sku, line.lineTotalTetri, `${line.sku}: wrong product/size delivered (${seen.notes || "vision mismatch"})`);
+      refund(line.sku, line.lineTotalTetri, `${line.sku}: სხვა პროდუქტი ან ზომა ჩამოვიდა (${seen.notes || "ფოტო არ ემთხვევა"})`);
       continue;
     }
     if (seen.packagingDamaged) {
-      refund(line.sku, line.lineTotalTetri, `${line.sku}: damaged packaging — sterility not guaranteed`);
+      refund(line.sku, line.lineTotalTetri, `${line.sku}: შეფუთვა დაზიანებულია — სტერილობა გარანტირებული არ არის`);
       continue;
     }
     if (seen.expiryDate) {
       const daysLeft = (Date.parse(seen.expiryDate) - now.getTime()) / 86_400_000;
       if (daysLeft < MIN_SHELF_LIFE_DAYS) {
-        refund(line.sku, line.lineTotalTetri, `${line.sku}: expires ${seen.expiryDate} (< ${MIN_SHELF_LIFE_DAYS} days shelf life)`);
+        refund(line.sku, line.lineTotalTetri, `${line.sku}: ვადა ${seen.expiryDate}-ზე გასდის (${MIN_SHELF_LIFE_DAYS} დღეზე ნაკლები)`);
         continue;
       }
     }
     if (seen.countedPacks < line.quantityPacks) {
       const missing = line.quantityPacks - seen.countedPacks;
-      refund(line.sku, missing * line.unitPriceTetri, `${line.sku}: ${missing} of ${line.quantityPacks} packs missing`);
+      refund(line.sku, missing * line.unitPriceTetri, `${line.sku}: ${line.quantityPacks}-დან ${missing} შეფუთვა აკლია`);
     }
   }
 
   const refundTetri = Math.min(order.amountTetri, Object.values(refundBySku).reduce((a, b) => a + b, 0));
   if (!reasons.length)
     reasons.push(
-      "Delivery verified: products, quantity, " + (receiving ? "lot/expiry (scanned)" : "packaging, expiry") + (coldChain ? " and cold chain" : "") + " OK",
+      "მიწოდება შემოწმდა: პროდუქტი, რაოდენობა, " + (receiving ? "სერია და ვადა (სკანირებით)" : "შეფუთვა და ვადა") + (coldChain ? " და ცივი ჯაჭვი" : "") + " — წესრიგშია",
     );
   if (coldChain?.notes.length) reasons.push(...coldChain.notes);
   if (receiving) {
     reasons.push(...receiving.notes);
-    if (receiving.unexpected.length) reasons.push(`${receiving.unexpected.length} pack(s) of a product that was not ordered — not paid, return to supplier`);
+    if (receiving.unexpected.length) reasons.push(`${receiving.unexpected.length} შეფუთვა შეუკვეთავი პროდუქტია — არ გადაიხდება, უბრუნდება მომწოდებელს`);
   }
   return { hold: false, releaseTetri: order.amountTetri - refundTetri, refundTetri, reasons };
 }
